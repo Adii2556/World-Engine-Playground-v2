@@ -1,0 +1,33 @@
+{
+  "name": "world-engine-playground",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "benchmark": "vite-node scripts/benchmark.ts"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.18.0",
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/language": "^6.10.0",
+    "@codemirror/search": "^6.5.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.0",
+    "@codemirror/lint": "^6.8.0",
+    "@lezer/highlight": "^1.2.1",
+    "lucide": "^0.563.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.54.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.0",
+    "vitest": "^3.2.4",
+    "@types/node": "^24.0.0"
+  }
+}
+

@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-26T05:56:11.368Z",
+  "platform": "win32 x64",
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+  "node": "v24.22.1",
+  "browser": "159.0.8154.113",
+  "parser": {
+    "samples": 150,
+    "medianMs": 0.008740000000000237,
+    "p95Ms": 0.020699999999999365
+  },
+  "compiler": {
+    "samples": 150,
+    "medianMs": 0.01578999999999269,
+    "p95Ms": 0.04453000000000884
+  },
+  "interpreter": {
+    "samples": 150,
+    "medianMs": 0.039619999999990795,
+    "p95Ms": 0.07546999999999571
+  },
+  "concurrentSurvey": {
+    "samples": 100,
+    "medianMs": 0.14180000000002715,
+    "p95Ms": 0.4692000000000007
+  },
+  "viewport": [
+    {
+      "entities": 4,
+      "samples": 60,
+      "medianMs": 2.1000000005587935,
+      "p95Ms": 2.6000000005587935
+    },
+    {
+      "entities": 64,
+      "samples": 60,
+      "medianMs": 5.1000000005587935,
+      "p95Ms": 8
+    }
+  ]
+}

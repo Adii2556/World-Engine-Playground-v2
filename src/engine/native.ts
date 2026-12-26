@@ -1,0 +1,269 @@
+import {
+  add,
+  entity,
+  finite,
+  physical,
+  knowsMaterial,
+  point,
+  ref,
+  resolve,
+  distance,
+  type World,
+  type Material,
+  type Vec,
+  type Entity,
+} from '../world/model'
+import { writable } from '../language/catalog'
+export type Args = Record<string, any>
+export type Action = {
+  apply: () => any
+  magnitude?: number
+  quantity?: number
+  resistance?: number
+  complexity?: number
+  target?: string
+}
+export type Context = {
+  world: World
+  self: Entity
+  materials: Record<string, Material>
+}
+export type Extension = (
+  name: string,
+  a: Args,
+  ctx: Context,
+) => Action | undefined
+export function prepare(
+  name: string,
+  a: Args,
+  ctx: Context,
+  extension?: Extension,
+): Action {
+  const { world: w, self } = ctx
+  const get = (v: any) => entity(w, v.id)
+  const done = (value: any): Action => ({ apply: () => value })
+  if (name === 'Print') return done(null)
+  if (
+    ['Cube', 'Sphere', 'Cuboid', 'Cylinder', 'Cone', 'Plane'].includes(name)
+  ) {
+    for (const [key, n] of Object.entries(a))
+      if (finite(n, key) <= 0) throw Error(key + ' must be positive.')
+    return done({ tag: 'geometry', shape: name, dims: { ...a } })
+  }
+  if (name === 'Observe') return done(resolve(w, a.Property))
+  if (name === 'Observe.Detect' || name === 'Observe.Search') {
+    if (a.Radius !== undefined) finite(a.Radius, 'Radius', 0)
+    return done(
+      Object.values(w.entities)
+        .filter(
+          (e) =>
+            (a.Name === undefined || e.Name === a.Name) &&
+            (a.Identity === undefined || e.Identity === a.Identity) &&
+            distance(self.Position, e.Position) <= (a.Radius ?? Infinity),
+        )
+        .map((e) => ref(e.Identity)),
+    )
+  }
+  if (name === 'Observe.Blueprint') {
+    if (!Object.hasOwn(w.blueprints ?? {}, a.Name))
+      throw Error('Unknown imported blueprint ' + a.Name + '.')
+    return done({
+      tag: 'blueprint',
+      data: structuredClone(w.blueprints![a.Name]),
+    })
+  }
+  if (name === 'Observe.Scan' || name === 'Observe.Identify') {
+    const e = get(a.Target)
+    const value = name === 'Observe.Scan'
+      ? { tag: 'blueprint', data: physical(e) }
+      : e.Name + ' · ' + e.Material + ' · ' + e.Identity
+    return {
+      target: e.Identity,
+      apply: () => {
+        if (!knowsMaterial(w, e.Material)) (w.discoveries ??= []).push(e.Material)
+        return value
+      },
+    }
+  }
+  if (name === 'Observe.Material') {
+    if (!knowsMaterial(w, a.Name)) throw Error('Undiscovered material ' + a.Name + '. Identify or scan a sample.')
+    if (!Object.hasOwn(ctx.materials, a.Name)) throw Error('No configured definition for ' + a.Name + '.')
+    return done({ tag: 'material', name: a.Name })
+  }
+  if (name === 'Modify.ApplyForce') {
+    const e = get(a.Target)
+    if (e.Mass <= 0) throw Error('Applying force requires positive mass.')
+    const seconds = finite(a.Duration, 'Duration', 0)
+    const impulse = a.Force.v.map((n: number) => finite(n * seconds, 'Impulse')) as Vec
+    const velocity = point(e.Velocity, impulse, (v, j) => finite(v + j / e.Mass, 'Velocity'))
+    return {
+      quantity: e.Mass,
+      magnitude: finite(Math.hypot(...impulse), 'Impulse'),
+      resistance: e.Resistance,
+      target: e.Identity,
+      apply: () => {
+        e.Velocity = velocity
+        return a.Target
+      },
+    }
+  }
+  if (name === 'Create') {
+    if (a.Mass !== undefined && a.Quantity !== undefined)
+      throw Error('Supply Mass or Quantity, not both.')
+    const bp = a.Source.tag === 'blueprint' ? a.Source.data : undefined
+    const mat = bp?.Material ?? a.Source.name,
+      def = Object.hasOwn(ctx.materials, mat) ? ctx.materials[mat] : (bp ? ctx.materials.Ground : undefined)
+    if (!def) throw Error('Unknown material definition.')
+    const mass = finite(
+      a.Mass ??
+        (a.Quantity !== undefined ? a.Quantity * 0.1 : (bp?.Mass ?? def.Mass)),
+      'Mass',
+      0,
+    )
+    const temp = finite(
+      a.Temperature ?? bp?.Temperature ?? def.Temperature,
+      'Temperature',
+      -273.15,
+    )
+    const pos =
+      a.Position?.v ?? point(self.Position, [1, 1, 0], (x, y) => finite(x + y, 'Position'))
+    if (
+      (a.Diameter !== undefined && a.Radius !== undefined) ||
+      (a.Geometry && (a.Radius !== undefined || a.Diameter !== undefined))
+    )
+      throw Error('Choose Geometry, Radius or Diameter.')
+    const radius =
+      a.Radius ?? (a.Diameter === undefined ? undefined : a.Diameter / 2)
+    if (radius !== undefined && finite(radius, 'Radius') <= 0)
+      throw Error('Radius must be positive.')
+    if (a.Speed !== undefined && a.Velocity)
+      throw Error('Choose Speed or Velocity.')
+    const direction = a.Direction?.v ?? bp?.Direction ?? [0, 1, 0],
+      length = Math.hypot(...direction)
+    if (!length) throw Error('Direction requires a nonzero vector.')
+    const velocity =
+      a.Speed === undefined
+        ? (a.Velocity?.v ?? bp?.Velocity ?? [0, 0, 0])
+        : direction.map((n: number) =>
+            finite((n / length) * finite(a.Speed, 'Speed', 0), 'Velocity'),
+          )
+    for (const p of ['Pressure', 'Density'])
+      if (a[p] !== undefined) finite(a[p], p, 0)
+    for (const p of ['Duration', 'Precision'])
+      if (a[p] !== undefined) finite(a[p], p, 0)
+    return {
+      quantity: mass,
+      complexity: Object.keys(a).length,
+      apply: () => {
+        const e = add(w, a.Name ?? bp?.Name ?? mat, mat, pos, def)
+        if (bp) Object.assign(e, structuredClone(bp))
+        Object.assign(e, {
+          Name: a.Name ?? bp?.Name ?? mat,
+          Temperature: temp,
+          Mass: mass,
+          Position: [...pos],
+          Velocity: [...velocity],
+          Direction: [...direction],
+          Acceleration: a.Acceleration?.v ?? e.Acceleration,
+          Density: a.Density ?? e.Density,
+          Pressure: a.Pressure ?? e.Pressure,
+          Angle: a.Angle ?? e.Angle,
+        })
+        if (a.Geometry) e.Geometry = structuredClone(a.Geometry)
+        if (radius)
+          e.Geometry = {
+            tag: 'geometry',
+            shape: 'Sphere',
+            dims: { Radius: radius },
+          }
+        return ref(e.Identity)
+      },
+    }
+  }
+  if (name === 'Destroy') {
+    const e = get(a.Target)
+    return {
+      quantity: e.Mass,
+      target: e.Identity,
+      apply: () => {
+        delete w.entities[e.Identity]
+        w.links = w.links.filter(
+          (l) => l.a !== e.Identity && l.b !== e.Identity,
+        )
+        return null
+      },
+    }
+  }
+  if (name === 'Modify') {
+    const p = a.Property,
+      e = get(p),
+      key = p.field as keyof Entity
+    if (!writable.has(key)) throw Error('Read-only property ' + key + '.')
+    const v = a.Value?.tag === 'vector' ? a.Value.v : a.Value
+    if (key === 'Direction' && Math.hypot(...v) === 0)
+      throw Error('Direction requires a nonzero vector.')
+    if (typeof v === 'number')
+      finite(
+        v,
+        key,
+        key === 'Temperature'
+          ? -273.15
+          : ['Mass', 'Condition', 'Density', 'Resistance', 'Pressure'].includes(
+                key,
+              )
+            ? 0
+            : -Infinity,
+        key === 'Condition' ? 1 : Infinity,
+      )
+    return {
+      target: e.Identity,
+      quantity: e.Mass,
+      resistance: e.Resistance,
+      magnitude:
+        typeof v === 'number'
+          ? Math.abs(v - Number(e[key]))
+          : Array.isArray(v)
+            ? distance(e[key] as Vec, v as Vec)
+            : 1,
+      apply: () => {
+        Object.assign(e, { [key]: structuredClone(v) })
+        return a.Value
+      },
+    }
+  }
+  if (
+    [
+      'Modify.Move',
+      'Modify.Rotate',
+      'Modify.Transform',
+      'Modify.Bind',
+      'Modify.Unbind',
+    ].includes(name)
+  ) {
+    const e = get(a.Target)
+    const update: Partial<Entity> =
+      name === 'Modify.Move'
+        ? {
+            Position: point(e.Position, a.Offset.v, (x, y) =>
+              finite(x + y, 'Position'),
+            ),
+          }
+        : name === 'Modify.Rotate'
+          ? { Angle: finite(e.Angle + a.Angle, 'Angle') }
+          : name === 'Modify.Transform'
+            ? { Geometry: a.Geometry }
+            : { bound: name === 'Modify.Bind' }
+    return {
+      target: e.Identity,
+      quantity: e.Mass,
+      magnitude: a.Offset ? Math.hypot(...a.Offset.v) : 1,
+      apply: () => {
+        Object.assign(e, update)
+        return ref(e.Identity)
+      },
+    }
+  }
+  const action = extension?.(name, a, ctx)
+  if (action) return action
+  throw Error('Unsupported operation ' + name + '.')
+}

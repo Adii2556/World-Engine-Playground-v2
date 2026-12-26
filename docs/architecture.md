@@ -1,0 +1,76 @@
+# Architecture and laboratory models
+
+## Runtime boundaries
+
+The headless engine imports no browser UI code. The application uses TypeScript and Vite with direct DOM controls, CodeMirror 6 and a Canvas 2D renderer. The portable production build embeds its dependencies in one HTML file.
+
+| Module | Responsibility |
+|---|---|
+| language/lexer.ts | Tokenize with line, column and character offsets |
+| language/parser.ts and ast.ts | Recursive-descent statement grammar, expression precedence and source-positioned AST |
+| language/compiler.ts | Resolve local imports and functions, infer lexical bindings, check native signatures, lower validated expressions to stack instructions |
+| language/catalog.ts | Operation names, typed parameters, property permissions, units, materials and directions |
+| engine/runtime.ts | Activation frames, lexical scopes, result envelopes, exceptions, instruction budget, tracing, pause/step/withdrawal |
+| engine/native.ts and special.ts | Validate operation arguments and world references, prepare changes and commit completed operations |
+| engine/costs.ts and energy.ts | Independent quotes, policy validation, reserve protection, rate meters, transfer losses and recovery |
+| engine/classification.ts | Experimental multidimensional classification |
+| world/ | Entity identity, storage, material defaults, geometry and deterministic clock advancement |
+| scenarios/library.ts | Starting worlds, scenario-dependent executors and editable executable examples |
+| playground/ | Editor, command routing, debugger, inspector, Canvas projection, JSON interchange and local persistence |
+
+Compile once and activate with an explicitly chosen executor. A future casting interface can produce the AST or validated instructions for the same runtime. The desktop interface normally drives a single main activation. The headless API supports several machines sharing one world. Call their step methods in a chosen order to reproduce conflicts. Native effects are atomic within a step.
+
+```ts
+import { compile } from './src/language/compiler'
+import { Machine } from './src/engine/runtime'
+import { scenario } from './src/scenarios/library'
+import { advance } from './src/world/simulation'
+
+const world = scenario(1)
+const program = compile('W=Create(Water,Velocity=Right)\nPrint(Observe(W.Mass))')
+const spell = new Machine(program, world).run()
+advance(world, 0.1)
+console.log(spell.state, spell.spent, spell.variables.get('W'))
+```
+
+## Execution and energy
+
+Each native operation validates live references, computes a quote, checks resources and commits the effect. Each successful operation remains in the world. An invalid target or range can enter a DSL catch block. Insufficient available energy and exhausted rate limits terminate the activation. A binding blocks voluntary withdrawal and explicit executor handoff until it is released. A missing executor interrupts its activation. The host can pause or reset the experiment independently.
+
+The runtime logs estimated cost, actual fee, transferred principal, cost components, remaining energy and completion reason. Native instructions have zero simulated duration. The trace also records measured host execution time in milliseconds. Compile performs parsing and validation. Estimate rehearses up to 3,000 instructions on a cloned world. Its reported consumption covers the simulated prefix when it reaches a limit. The live browser activation has a 100,000-instruction budget. These are host work budgets.
+
+Default human reserve is 5 ME. Available supply is the positive difference between current energy and the reserve. Transfers debit the fee and the full sent amount from Self. Recipient efficiency and stability determine delivered energy. A transfer that exceeds capacity or the current rate window fails before debit. Every activation shares the same entity meters. The output check uses output × condition × stability within a simulated-second window. The receiving meter tracks delivered energy. Frozen clock time intentionally keeps the current rate window open.
+
+Living entities recover energy when the clock advances. Local time rate and condition scale recovery and growth. The recovery period is editable. Storage devices retain energy across clock ticks. The pricing settings support additive component costs and component costs scaled by the operation base. Setting a coefficient to zero is an explicit laboratory choice. The default fees are experimental.
+
+Reference capacity benchmarks are 20–30 ME for a newborn, 150–200 for an ordinary adult and roughly 5,000 for a practitioner with about fifty years of experience. Recovery benchmarks are 2–3 and 5–10 per unspecified cycle for newborns and adults respectively. Veteran values and training curves remain configurable. The starting-world capacities are examples.
+
+## Supported models and limits
+
+| System | Implemented behavior | Model boundary |
+|---|---|---|
+| Identity and observation | Typed references, explicit observation, scan, search, fresh identity on creation, destroyed-target errors | The inspector and debugger have privileged read access. Physical blueprints omit energy accounts and execution relationships. |
+| Movement | Three-axis positions, velocity, constant acceleration and a deterministic explicit clock | Entities can overlap. Collision response, gravity, fluid dynamics, thermal diffusion and biological processes are outside this model. |
+| Geometry | Dimensions, surface area, volume and simple projection | Canvas uses legible symbolic silhouettes. Its drawing is an approximation of shape and size. |
+| Biology | Condition and progressive paid changes, with condition-dependent output and recovery | Healing examples operate on one condition scalar. Anatomy, injury diagnosis and regeneration require future models. |
+| Space | Paired portal anchors, local displacement scaling, isolation | Portal entry is sampled at clock-step endpoints within 0.75 m. Large steps can skip an entrance. Spatial scale applies to the target’s own travel. |
+| Time | Local rates, freeze and restoration of a recorded entity’s physical properties | A record requires the original identity to exist. Energy balances, identity creation, active spells and the global clock stay outside restoration. |
+| Complexity | Separate class set, structural depth, requested precision, observed scale, knowledge proxy, projected fee and difficulty | Weights are editable. The metrics support comparisons within experiments. They do not establish canonical tiers. |
+| Exchange | Configurable base fees, magnitude, quantity, complexity, precision, duration, resistance and maintenance coefficients | Duration and maintenance contribute experimental prices. Continuous physical maintenance, binding contests and universal energy conversion remain research questions. |
+
+The One Wizard’s universal compiler contributes knowledge and instantaneous fictional compilation. Executors supply energy. Open questions include permanent pricing, reserve exceptions, the authority required for advanced reassignment, realistic resistance, biological growth and causal time travel.
+
+## Persistence and determinism
+
+Scenario and spell files are human-readable version 2 JSON. A workspace save also retains the baseline used by Reset. Loading a scenario starts a fresh activation context. Replaying a spell with the same world, executor, policies and ordered clock steps reproduces the model changes. Compiler timings, elapsed host timings, viewport layout and browser frame scheduling vary by device. Version 2 is the first supported interchange format in this repository.
+
+
+## Laboratory extensions
+
+Each browser scheduling cycle visits running machines in creation order. Each gets up to 80 bytecode instructions and yields after one native operation. The optional world clock advances once after the group. All casts share the same entities, reserve checks and per-second meters. The UI admits eight active casts and retains up to 24 process records. The interpreter budget applies to each cast independently. Machine state, movement trails, and debugger history last for the session.
+
+A paid Identify or Scan commits the observed material name to the world registry. The five built-ins remain known. Optional material definitions provide creation defaults after discovery. A material without a configured definition can still be duplicated from a physical blueprint. Basalt is provided as an experimental definition in new laboratory settings. Version 2 worlds without discovery data start with the five built-ins.
+
+ApplyForce computes impulse as force times duration, then adds impulse divided by positive mass to velocity. The cost policy sees impulse magnitude, mass, duration and resistance. Time advances through the world clock. The viewport retains up to 24 distinct sampled positions per live entity and clears history on world replacement.
+
+The classification score sums the six weighted metrics in the compiler or estimate report. Compile uses static information. Estimate includes observed scale and fees from its bounded rehearsal. The default inclusive tier boundaries are 20 and 50. These are editable descriptive thresholds. A process ledger sums committed fee components for its whole lifetime, including after older logs have been evicted. Transfer principal, delivered energy and loss are tracked separately.

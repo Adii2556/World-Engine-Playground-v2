@@ -1,0 +1,121 @@
+# Operation and parameter reference
+
+Arguments use their declared order or case-sensitive names. A question mark marks an optional argument. Source accepts a Material or Blueprint. Property accepts a typed address. Observed and Matched take the underlying property type. Printable accepts ordinary values, including unwrapped spatial and temporal states. Magical operations and constructors record a result envelope. Pure math and list helpers preserve it. Element denotes the inferred list element type.
+
+| Signature | Unwrapped value | Meaning |
+|---|---|---|
+| `Abs(Value Number)` | `Number` | Absolute value. |
+| `Min(A Number, B Number)` | `Number` | Smaller of two numbers. |
+| `Max(A Number, B Number)` | `Number` | Larger of two numbers. |
+| `Ceil(Value Number)` | `Number` | Round toward positive infinity. |
+| `Floor(Value Number)` | `Number` | Round toward negative infinity. |
+| `Round(Value Number)` | `Number` | Round to nearest integer, ties toward positive infinity. |
+| `Sqrt(Value Number)` | `Number` | Square root of a nonnegative number. |
+| `Pow(Base Number, Exponent Number)` | `Number` | Finite real power. |
+| `Clamp(Value Number, Low Number, High Number)` | `Number` | Limit a number to an inclusive interval. |
+| `Len(Items List)` | `Number` | Number of items in a list. |
+| `Count(Items List)` | `Number` | Number of items in a list. |
+| `First(Items List)` | `Element` | First item of a nonempty list. |
+| `Last(Items List)` | `Element` | Last item of a nonempty list. |
+| `Spatial(Region Entity, Transformation String, Factor? Number, Destination? Entity)` | `SpatialState` | Apply a spatial transformation to an anchor. |
+| `Temporal(Target Entity, Transformation String, Rate? Number)` | `TemporalState` | Apply a local temporal transformation. |
+| `Observe(Property Property)` | `Observed` | Read a live property and pay observation cost. |
+| `Create(Source Source, Quantity? Number, Mass? Number, Name? String, Position? Vector, Geometry? Geometry, Radius? Number, Diameter? Number, Temperature? Number, Velocity? Vector, Acceleration? Vector, Speed? Number, Direction? Vector, Density? Number, Pressure? Number, Angle? Number, Precision? Number, Duration? Number)` | `Entity` | Instantiate a material or scanned blueprint with a fresh identity. |
+| `Destroy(Target Entity)` | `Void` | Remove an entity from the world. |
+| `Modify(Property Property, Value Matched)` | `Matched` | Write a compatible value to a property address. |
+| `Observe.Detect(Name? String, Radius? Number, Identity? String)` | `List:Entity` | Find matching entities within a radius around Self. |
+| `Observe.Blueprint(Name String)` | `Blueprint` | Retrieve an imported, named physical blueprint. |
+| `Observe.Scan(Target Entity)` | `Blueprint` | Capture copyable physical properties. |
+| `Observe.Identify(Target Entity)` | `String` | Identify an existing entity. |
+| `Modify.ApplyForce(Target Entity, Force Vector, Duration Number)` | `Entity` | Apply an impulse in N·s to a positive mass. Velocity changes by force × seconds / kg. |
+| `Observe.Material(Name String)` | `Material` | Look up a known material definition by name. |
+| `Modify.Move(Target Entity, Offset Vector)` | `Entity` | Translate an entity by a world-space offset. |
+| `Modify.Rotate(Target Entity, Angle Number)` | `Entity` | Rotate around the vertical axis in degrees. |
+| `Modify.Transform(Target Entity, Geometry Geometry)` | `Entity` | Replace geometry while preserving identity. |
+| `Modify.ReassignExecutor(Target Entity)` | `Entity` | Explicitly hand this activation to another compatible executor. |
+| `Modify.Bind(Target Entity)` | `Entity` | Prevent the target executor from voluntarily withdrawing. |
+| `Modify.Unbind(Target Entity)` | `Entity` | Remove the withdrawal binding. |
+| `Modify.TransferEnergy(Target Entity, Amount Number)` | `Number` | Transfer from Self with storage and rate limits. |
+| `Spatial.Connect(Target Entity, Destination Entity)` | `SpatialState` | Connect two distinct anchors. |
+| `Spatial.Compress(Target Entity, Factor Number)` | `SpatialState` | Compress local travel distances around an anchor. |
+| `Spatial.Expand(Target Entity, Factor Number)` | `SpatialState` | Expand local travel distances around an anchor. |
+| `Spatial.Isolate(Target Entity)` | `SpatialState` | Isolate an anchor from portal travel. |
+| `Temporal.Record(Target Entity)` | `Record` | Record physical state for local restoration. |
+| `Temporal.Reverse(State Record)` | `Entity` | Restore a living reference to its recorded physical state. |
+| `Temporal.Freeze(Target Entity)` | `TemporalState` | Set local time rate to zero. |
+| `Temporal.Accelerate(Target Entity, Rate Number)` | `TemporalState` | Increase local simulated time progression. |
+| `Temporal.Decelerate(Target Entity, Rate Number)` | `TemporalState` | Reduce local simulated time progression. |
+| `Print(Value Printable)` | `Void` | Print an ordinary value in the console. |
+| `Observe.Search(Name? String, Radius? Number, Identity? String)` | `List:Entity` | Search the world by name and optional distance. |
+| `Sphere(Radius Number)` | `Geometry` | Construct Sphere geometry in metres. |
+| `Cube(Length Number)` | `Geometry` | Construct Cube geometry in metres. |
+| `Cuboid(Length Number, Width Number, Height Number)` | `Geometry` | Construct Cuboid geometry in metres. |
+| `Cylinder(Radius Number, Height Number)` | `Geometry` | Construct Cylinder geometry in metres. |
+| `Cone(Radius Number, Height Number)` | `Geometry` | Construct Cone geometry in metres. |
+| `Plane(Length Number, Width Number)` | `Geometry` | Construct Plane geometry in metres. |
+
+## Parameters and units
+
+| Parameter | Default unit |
+|---|---|
+| Quantity | × 100 g |
+| Mass | kg |
+| Position | m |
+| Distance | m |
+| Length | m |
+| Width | m |
+| Height | m |
+| Radius | m |
+| Diameter | m |
+| Temperature | °C |
+| Speed | m/s |
+| Force | N |
+| Velocity | m/s |
+| Acceleration | m/s² |
+| Duration | s |
+| Angle | ° |
+| Area | m² |
+| Volume | m³ |
+| Pressure | Pa |
+| Density | kg/m³ |
+| Energy | ME |
+| TimeRate | × |
+
+## Live entity properties
+
+| Property | Type | Ordinary access |
+|---|---|---|
+| Name | String | Observe, Modify |
+| Identity | String | Observe |
+| Position | Vector | Observe, Modify |
+| Direction | Vector | Observe, Modify |
+| Velocity | Vector | Observe, Modify |
+| Acceleration | Vector | Observe, Modify |
+| Temperature | Number | Observe, Modify |
+| Mass | Number | Observe, Modify |
+| Material | String | Observe |
+| Condition | Number | Observe, Modify |
+| Geometry | Geometry | Observe, Modify |
+| Angle | Number | Observe, Modify |
+| TimeRate | Number | Observe |
+| Density | Number | Observe, Modify |
+| Pressure | Number | Observe, Modify |
+| Resistance | Number | Observe, Modify |
+| Speed | Number | Observe |
+| Quantity | Number | Observe |
+| Distance | Number | Observe |
+| Radius | Number | Observe |
+| Diameter | Number | Observe |
+| Length | Number | Observe |
+| Width | Number | Observe |
+| Height | Number | Observe |
+| Area | Number | Observe |
+| Volume | Number | Observe |
+
+Energy fields available through Observe are `Energy.Current`, `Energy.Maximum`, `Energy.Available`, `Energy.Replenishment`, `Energy.Output`, `Energy.VitalReserve`, `Energy.Input`, `Energy.Efficiency`, `Energy.Stability`. Ordinary assignment cannot replace an energy account.
+
+Create accepts Mass or Quantity. Shape construction requires positive dimensions. Radius, Diameter and Geometry are alternative shape inputs. Speed uses Direction, or Forward when omitted. Velocity supplies a complete vector. Distance measures distance from the world origin. Detection radius measures distance from Self. Reading a dimension that a shape lacks raises a catchable runtime error.
+
+Rate must be at least 1 for acceleration and between 0 and 1 for deceleration. Spatial factors must be at least 1. Spatial transformations accept Connect, Compress, Expand or Isolate. Temporal transformations accept Accelerate, Decelerate or Freeze. Use the named Record and Reverse operations for snapshots.
+
+Lists expose First, Last and Count. First and Last on an empty list raise a catchable runtime error. Integer subscripts start at zero. Named operations and constructors share the signature catalog used by semantic validation, editor completion and hover help.
