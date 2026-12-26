@@ -1,0 +1,54 @@
+# Physical energy overhaul · developer checkpoint
+
+**Milestone 0 complete, 2026-12-26.** Branch `overhaul/physical-energy` starts at `b7757f2`. This checkpoint adds the audit and the [milestone plan](implementation-plan.md). The application still uses its v2 pricing. The baseline included a pre-existing working-tree edit to `vite.config.ts`. Two untracked Windows launchers were also present. These three files are outside the checkpoint.
+
+## Reference spell
+
+Each row used a fresh default `scenario()`, the shipped `compile` function and `new Machine(program, world).run()`. All five casts finished. The numbers are the executor fees from `Machine.spent`.
+
+| Fire spell | Baseline ME |
+|---|---:|
+| `F=Create(Fire,Radius=0.2)` followed by `Modify(F.Velocity,Forward*20)` | 2.1870 |
+| `Create(Fire,Radius=0.2,Velocity=Forward*20)` | 1.6535 |
+| `Create(Fire,Radius=2,Velocity=Forward*200)` | 1.6535 |
+| `Create(Fire,Radius=0.2,Temperature=600,Velocity=Forward*20)` | 1.7035 |
+| `Create(Fire,Radius=0.2,Temperature=20000000000,Velocity=Forward*20)` | 1.7035 |
+
+The first two spells produced the same mass (0.1 kg), radius, temperature and final velocity. In the Create path, `src/engine/native.ts` supplies mass and argument count to the quote. Radius, requested velocity and temperature affect the entity without increasing those inputs when only their values change. Explicitly supplying the default temperature costs 0.05 ME. Treat these measurements as comparisons for later milestones.
+
+## Integration and migration findings
+
+| Area | Existing behavior and implication |
+|---|---|
+| Language and materials | The lexer and parser feed the compiler, which checks signatures against `src/language/catalog.ts`. Its five material constants are also used by `intrinsic` and `knowsMaterial` in `src/world/model.ts`. Registry membership, a per-world discovery, and a compiler constant are distinct. Basalt already demonstrates a configured material reached through discovery. Paid Identify and Scan commit the discovery in the native action. |
+| Registry and saves | The headless runtime resolves materials from machine options, world rules, then model defaults. The UI passes its settings registry. `validateSettings` requires every key in model defaults to be present in saved rules. Adding Wood and Iron there without a migration would reject old saves. Exercise standalone scenarios, workspace settings, the reset baseline and saved scenarios, including custom material values. |
+| Dimensions and entities | `src/world/geometry.ts` computes area, volume and derived properties. Default mass and dimensions are independent. Create rejects simultaneous Mass and Quantity, converts quantity at 0.1 kg per unit, then applies geometry separately. Old entities can therefore have inconsistent density, volume and mass. M2 must choose a deterministic load rule before enforcing the new relationship. |
+| Pricing and commits | `Machine.step` calls `prepare`, then `charge`, then the action's `apply`. The quote lives in `src/engine/costs.ts`. Reserve checks, shared per-second meters, transfer principal and fee logging live in `src/engine/energy.ts`. Validate the complete proposed state before charging. An earlier successful operation survives a later failure. |
+| Estimation and UI | The Estimate command runs the same machine on a cloned world with a 3,000-instruction budget. Extend the existing quote, consumption ledger and inspector so a completed rehearsal can be compared with execution. Preserve the prefix semantics when estimation reaches its budget. |
+| Time and ownership | `src/world/simulation.ts` advances motion, portals, recovery and world time. Maintenance is currently a duration term in a fee. Future ongoing obligations need supplier identity in world state, with checks on deletion, reassignment and reload. The renderer and cast lifetime cannot own the deductions. |
+| Snapshots and copies | `physical(e)` supplies an explicit field list to scanned blueprints and temporal records. Blueprint import validates fields against that shape. Define which new fields can be copied, restored or recomputed before extending it. Test creation from old blueprints, restoration of an existing entity, sandbox duplication and preservation of energy accounts and supplier obligations. |
+| Scenarios | The library suite checks 20 declared spell outcomes, including intended failures, and starting-world coverage. When pricing changes, identify whether a new failure is a reserve, output or physical-model issue before revising a fixture. |
+
+## Verification
+
+| Command | Observed result |
+|---|---|
+| `npm test` | 84 passed across 8 Vitest files |
+| `npm run build` | TypeScript and Vite succeeded. Standalone `dist/index.html` measured 498,255 bytes. |
+| `npm run test:browser` | 11 passed against the built HTML, including offline execution, estimation, discovery, persistence and blueprint import |
+| `npm run benchmark` | All six workloads finished on Windows x64, i5-13420H, Node 24.22.1, Chromium 159.0.8154.113 |
+
+| Benchmark workload | Samples | Median (ms) | p95 (ms) |
+|---|---:|---:|---:|
+| Parse Thermal exchange | 150 | 0.0164 | 0.0422 |
+| Compile Thermal exchange | 150 | 0.0371 | 0.0548 |
+| Clone world and run Thermal exchange | 150 | 0.0816 | 0.1751 |
+| Four concurrent mass surveys | 100 | 0.3631 | 0.6441 |
+| Redraw with pixel readback, 4 entities | 60 | 2.3 | 3.4 |
+| Redraw with pixel readback, 64 entities | 60 | 7.8 | 12.6 |
+
+These are single-run baselines. Repeat the same workloads on comparable hardware at M16. The earlier v2 delivery measurements remain in [verification](verification.md).
+
+## Resume at Milestone 1
+
+On `overhaul/physical-energy`, start with `Material` and `defaults` in `src/world/model.ts`, `defaultSettings` and `validateSettings` in `src/engine/costs.ts`, and the existing custom-material and migration cases in `tests/laboratory.test.ts`. Extend and validate the registry, supply defaults for old rules while preserving overrides, and centralize J/ME conversion. Verify 5,000 J → 1 ME, 50,000 J → 10 ME, invalid inputs, old v2 settings and discovery-gated Wood and Iron. Run the targeted tests, full suites and build before checkpointing. Milestones 1–16 are pending. This audit selected no new balance coefficients.
