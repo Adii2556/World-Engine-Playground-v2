@@ -62,6 +62,10 @@ The One Wizard’s universal compiler contributes knowledge and instantaneous fi
 
 ## Persistence and determinism
 
+Worlds and exported blueprints now carry `geometryVersion: 1` inside the existing v2 format. For legacy ordinary matter, loading preserves mass, density, shape and aspect ratios by resizing the dimensions. A positive-mass solid saved with zero density keeps its volume and takes the density implied by its mass. A positive-mass plane becomes a cuboid with the same footprint and a height calculated from mass and density. When that legacy plane also has zero density, migration uses a 1 m height and derives density. A massless plane retains its footprint. The migration leaves accounts and identities intact.
+
+Current-revision saves must already satisfy the [sizing rules](language.md#sizing-ordinary-matter). World validation checks the entities, blueprints, links and meters before applying migrated bodies. Active worlds, reset baselines, saved scenarios and standalone blueprint imports use the same validation.
+
 Scenario and spell files are human-readable version 2 JSON. A workspace save also retains the baseline used by Reset. Loading a scenario starts a fresh activation context. Replaying a spell with the same world, executor, policies and ordered clock steps reproduces the model changes. Compiler timings, elapsed host timings, viewport layout and browser frame scheduling vary by device. Version 2 is the first supported interchange format in this repository.
 
 

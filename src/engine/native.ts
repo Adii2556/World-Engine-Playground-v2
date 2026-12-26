@@ -14,6 +14,7 @@ import {
   type Entity,
 } from '../world/model'
 import { writable } from '../language/catalog'
+import { defaultBody, massFromQuantity, measure, resolveBody } from '../world/geometry'
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
@@ -48,7 +49,9 @@ export function prepare(
   ) {
     for (const [key, n] of Object.entries(a))
       if (finite(n, key) <= 0) throw Error(key + ' must be positive.')
-    return done({ tag: 'geometry', shape: name, dims: { ...a } })
+    const geometry = { tag: 'geometry' as const, shape: name, dims: { ...a } }
+    measure(geometry)
+    return done(geometry)
   }
   if (name === 'Observe') return done(resolve(w, a.Property))
   if (name === 'Observe.Detect' || name === 'Observe.Search') {
@@ -114,12 +117,6 @@ export function prepare(
     const mat = bp?.Material ?? a.Source.name,
       def = Object.hasOwn(ctx.materials, mat) ? ctx.materials[mat] : (bp ? ctx.materials.Ground : undefined)
     if (!def) throw Error('Unknown material definition.')
-    const mass = finite(
-      a.Mass ??
-        (a.Quantity !== undefined ? a.Quantity * 0.1 : (bp?.Mass ?? def.Mass)),
-      'Mass',
-      0,
-    )
     const temp = finite(
       a.Temperature ?? bp?.Temperature ?? def.Temperature,
       'Temperature',
@@ -136,6 +133,13 @@ export function prepare(
       a.Radius ?? (a.Diameter === undefined ? undefined : a.Diameter / 2)
     if (radius !== undefined && finite(radius, 'Radius') <= 0)
       throw Error('Radius must be positive.')
+    const geometry = radius === undefined ? a.Geometry : { tag: 'geometry', shape: 'Sphere', dims: { Radius: radius } }
+    const material = bp && bp.kind !== def.kind ? { ...def, kind: bp.kind } : def
+    const mass = a.Quantity === undefined ? a.Mass : massFromQuantity(a.Quantity)
+    const changes = { Geometry: geometry, Density: a.Density, Mass: mass }
+    const body = bp
+      ? resolveBody(material.kind, bp, { ...changes, Mass: mass ?? (geometry ? undefined : bp.Mass) })
+      : defaultBody(material, changes)
     if (a.Speed !== undefined && a.Velocity)
       throw Error('Choose Speed or Velocity.')
     const direction = a.Direction?.v ?? bp?.Direction ?? [0, 1, 0],
@@ -152,30 +156,22 @@ export function prepare(
     for (const p of ['Duration', 'Precision'])
       if (a[p] !== undefined) finite(a[p], p, 0)
     return {
-      quantity: mass,
+      quantity: body.Mass,
       complexity: Object.keys(a).length,
       apply: () => {
-        const e = add(w, a.Name ?? bp?.Name ?? mat, mat, pos, def)
+        const e = add(w, a.Name ?? bp?.Name ?? mat, mat, pos, material, body)
         if (bp) Object.assign(e, structuredClone(bp))
         Object.assign(e, {
           Name: a.Name ?? bp?.Name ?? mat,
           Temperature: temp,
-          Mass: mass,
+          ...body,
           Position: [...pos],
           Velocity: [...velocity],
           Direction: [...direction],
           Acceleration: a.Acceleration?.v ?? e.Acceleration,
-          Density: a.Density ?? e.Density,
           Pressure: a.Pressure ?? e.Pressure,
           Angle: a.Angle ?? e.Angle,
         })
-        if (a.Geometry) e.Geometry = structuredClone(a.Geometry)
-        if (radius)
-          e.Geometry = {
-            tag: 'geometry',
-            shape: 'Sphere',
-            dims: { Radius: radius },
-          }
         return ref(e.Identity)
       },
     }
@@ -194,6 +190,26 @@ export function prepare(
       },
     }
   }
+  if (name === 'Modify.Transform' ||
+      (name === 'Modify' && ['Mass', 'Quantity', 'Density', 'Geometry'].includes(a.Property.field))) {
+    const transform = name === 'Modify.Transform'
+    const e = get(transform ? a.Target : a.Property)
+    const key = transform ? 'Geometry' : a.Property.field
+    const value = transform ? a.Geometry : a.Value
+    const changes = key === 'Quantity' ? { Mass: massFromQuantity(value) } : { [key]: value }
+    const body = resolveBody(e.kind, e, changes)
+    return {
+      target: e.Identity,
+      quantity: e.kind === 'matter' ? Math.max(0, body.Mass - e.Mass) : e.Mass,
+      magnitude: key === 'Geometry' ? 1 : key === 'Density'
+        ? Math.abs(body.Density - e.Density) : Math.abs(body.Mass - e.Mass),
+      resistance: transform ? undefined : e.Resistance,
+      apply: () => {
+        Object.assign(e, body)
+        return transform ? ref(e.Identity) : a.Value
+      },
+    }
+  }
   if (name === 'Modify') {
     const p = a.Property,
       e = get(p),
@@ -208,7 +224,7 @@ export function prepare(
         key,
         key === 'Temperature'
           ? -273.15
-          : ['Mass', 'Condition', 'Density', 'Resistance', 'Pressure'].includes(
+          : ['Condition', 'Resistance', 'Pressure'].includes(
                 key,
               )
             ? 0
@@ -235,7 +251,6 @@ export function prepare(
     [
       'Modify.Move',
       'Modify.Rotate',
-      'Modify.Transform',
       'Modify.Bind',
       'Modify.Unbind',
     ].includes(name)
@@ -250,9 +265,7 @@ export function prepare(
           }
         : name === 'Modify.Rotate'
           ? { Angle: finite(e.Angle + a.Angle, 'Angle') }
-          : name === 'Modify.Transform'
-            ? { Geometry: a.Geometry }
-            : { bound: name === 'Modify.Bind' }
+          : { bound: name === 'Modify.Bind' }
     return {
       target: e.Identity,
       quantity: e.Mass,

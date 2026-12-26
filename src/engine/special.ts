@@ -28,6 +28,7 @@ export const special: Extension = (name, a, ctx) => {
     const e = entity(w, a.State.id)
     return {
       target: e.Identity,
+      quantity: e.kind === 'matter' ? Math.max(0, a.State.data.Mass - e.Mass) : 0,
       apply: () => {
         Object.assign(e, structuredClone(a.State.data))
         return ref(e.Identity)

@@ -76,6 +76,21 @@ Number, Bool, String, Vector, Entity, Material, Blueprint, Geometry, Record, Voi
 ## Quantities and coordinates
 Quantity is 0.1 kg per unit. Mass is kg. Distance, dimensions, radius and diameter use metres. XYZ position, velocity and acceleration use m, m/s and m/s². Speed is m/s, duration seconds, angle degrees, area m², volume m³, pressure Pa, density kg/m³, temperature °C, energy magical units and time rate a dimensionless ratio. Bare numbers adopt parameter units. Absolute temperatures below −273.15 °C and negative extents are invalid. World axes are +X right, +Y forward, +Z up. Direction literals are world aligned. Shapes are Sphere, Cube, Cuboid, Cylinder, Cone and Plane. Built-in material tokens Water, Fire, Ground, Air and Energy denote definitions. Fire is a phenomenon and Energy represents an energy form. Neither creates spendable executor energy.
 
+### Sizing ordinary matter
+
+For an entity of kind `matter`, mass in kg equals density in kg/m³ times volume in m³. Quantity is always ten times mass. Doubling a sphere's radius at fixed density therefore multiplies its mass by eight. Fire and Energy keep their separately configured effective masses.
+
+| Inputs to Create | Result for ordinary matter |
+|---|---|
+| No dimensions | Use the requested mass or quantity, or the source's default mass. Uniformly scale the source shape at the requested or source density. |
+| Geometry, Radius or Diameter | Use the supplied dimensions and the requested or source density to calculate mass. |
+| Dimensions and mass or quantity | Keep both. Calculate the density they imply. |
+| Dimensions, density and mass or quantity | Check all three. A mismatch beyond a relative tolerance of 10⁻¹² fails before payment. Zero must match exactly. |
+
+Mass and Quantity are alternative inputs, as are Geometry, Radius and Diameter. The same rules apply to a scanned blueprint, using its stored properties as defaults. A mass-only edit, including `Modify(x.Quantity,100)` for 10 kg, resizes the existing shape at fixed density. A density-only edit holds dimensions fixed and changes mass. Writing Geometry or calling Modify.Transform holds density fixed and changes mass. Gained kilograms enter the existing quantity fee on these edits and on temporal restoration. Removing mass gives no energy refund.
+
+`Plane(length,width)` has one face with area length × width, zero volume and zero ordinary mass. Use a Cuboid with positive height for a material sheet with mass. Giving a plane positive ordinary mass fails. Setting a solid to zero mass at positive density collapses all its dimensions to zero. Giving it mass again grows the same shape from unit proportions. Geometry constructors require positive dimensions.
+
 ## Open research questions
 Final prices, training curves, time per recovery cycle, practical precision, binding authority, handoff authorization, global time reversal and causal paradoxes remain open. The simulator models local state and permits logical errors. Host execution limits bound browser work.
 

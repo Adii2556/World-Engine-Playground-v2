@@ -102,7 +102,7 @@ Arguments use their declared order or case-sensitive names. A question mark mark
 | Pressure | Number | Observe, Modify |
 | Resistance | Number | Observe, Modify |
 | Speed | Number | Observe |
-| Quantity | Number | Observe |
+| Quantity | Number | Observe, Modify |
 | Distance | Number | Observe |
 | Radius | Number | Observe |
 | Diameter | Number | Observe |

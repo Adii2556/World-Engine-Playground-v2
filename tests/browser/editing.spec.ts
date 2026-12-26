@@ -1,5 +1,37 @@
 import { test, expect } from '@playwright/test'
 
+test('migrates saved water geometry and keeps a sandbox mass edit consistent across reload', async ({ page }) => {
+  await page.goto(new URL('../../dist/index.html', import.meta.url).href)
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  await save.click()
+  await page.evaluate(() => {
+    const key = 'world-engine.workspace.v2'
+    const workspace = JSON.parse(localStorage.getItem(key)!)
+    workspace.scenarios = [structuredClone(workspace.world)]
+    for (const world of [workspace.world, workspace.baseline, ...workspace.scenarios]) {
+      delete world.geometryVersion
+      world.entities['ENT-003'].Geometry.dims.Radius = 0.5
+    }
+    localStorage.setItem(key, JSON.stringify(workspace))
+  })
+  await page.reload()
+  await page.getByLabel('Selected entity').selectOption('ENT-003')
+  await page.getByRole('button', { name: 'Sandbox property editing' }).click()
+  await page.getByRole('button', { name: 'Edit sandbox properties' }).click()
+  await page.locator('#edit-form').getByLabel('Mass', { exact: true }).fill('8')
+  await page.getByRole('button', { name: 'Apply changes' }).click()
+  await save.click()
+  await page.reload()
+  await save.click()
+  const workspace = await page.evaluate(() => JSON.parse(localStorage.getItem('world-engine.workspace.v2')!))
+  for (const [world, mass] of [[workspace.world, 8], [workspace.baseline, 1], [workspace.scenarios[0], 1]]) {
+    const water = world.entities['ENT-003']
+    expect(world.geometryVersion).toBe(1)
+    expect(water.Mass).toBe(mass)
+    expect(water.Density * 4 / 3 * Math.PI * water.Geometry.dims.Radius ** 3).toBeCloseTo(mass, 12)
+  }
+})
+
 test('edits sandbox properties atomically and compiles a new spell tab', async ({
   page,
 }) => {

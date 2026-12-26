@@ -33,4 +33,4 @@ An omitted property means the registry has no representative value for it. Groun
 
 Loading settings without `materialRegistryVersion` upgrades the registry to revision 1. For a shipped name with the same category, missing metadata comes from the preset and saved values take precedence, including zero. A custom name or changed category keeps its own definition. Missing Wood and Iron records receive fresh defaults. Migration preserves the discovery list and custom pricing.
 
-The five language constants remain required. Revision 1 settings preserve intentional omissions of optional records or properties when reloaded. Existing entity mass, geometry and energy balances retain their saved values.
+The five language constants remain required. Revision 1 settings preserve intentional omissions of optional records or properties when reloaded. Entity dimensions have their own migration rule described in the [architecture guide](architecture.md).

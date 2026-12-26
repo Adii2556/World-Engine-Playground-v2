@@ -49,6 +49,7 @@ export const energyFields = [
 export const writable = new Set([
   'Name',
   'Mass',
+  'Quantity',
   'Position',
   'Direction',
   'Velocity',

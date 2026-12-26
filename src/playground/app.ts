@@ -7,6 +7,7 @@ import { Machine, show, type Entry } from '../engine/runtime'
 import { defaultSettings, type Settings } from '../engine/costs'
 import { add, available, knowsMaterial, type World, type Entity } from '../world/model'
 import { advance } from '../world/simulation'
+import { resolveBody } from '../world/geometry'
 import {
   scenario,
   scenarioNames,
@@ -788,7 +789,12 @@ function addEntity() {
       el('add-error').textContent = 'Enter a name and three finite coordinates.'
       return
     }
-    selected = add(world, name, mat, pos as Entity['Position'], settings.materials[mat]).Identity
+    try {
+      selected = add(world, name, mat, pos as Entity['Position'], settings.materials[mat]).Identity
+    } catch (error) {
+      el('add-error').textContent = (error as Error).message
+      return
+    }
     lastSave = 'Unsaved changes'
     el<HTMLDialogElement>('dialog').close()
     message('world', 'Added sandbox entity ' + name + '.')
@@ -912,6 +918,12 @@ function editEntity() {
     ) {
       el('edit-error').textContent =
         'Check the temperature, mass, condition and storage ranges.'
+      return
+    }
+    try {
+      Object.assign(copy, resolveBody(e.kind, e, { Mass: copy.Mass }))
+    } catch (error) {
+      el('edit-error').textContent = (error as Error).message
       return
     }
     Object.assign(e, copy)
@@ -1100,6 +1112,7 @@ async function action(a: string) {
         exportFile(bp.data.Name + '.blueprint.json', {
           version: 2,
           kind: 'blueprint',
+          geometryVersion: world.geometryVersion,
           name: bp.data.Name,
           data: bp.data,
         })

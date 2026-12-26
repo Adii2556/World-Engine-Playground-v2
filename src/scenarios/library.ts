@@ -1,4 +1,4 @@
-import { newWorld, add, pool } from '../world/model'
+import { newWorld, add, pool, defaults } from '../world/model'
 export const scenarioNames = [
   'Empty laboratory',
   'Elemental laboratory',
@@ -13,24 +13,21 @@ export const scenarioNames = [
 export function scenario(i = 1) {
   const w = newWorld(scenarioNames[i])
   const capacity = i === 2 ? 1000 : i === 3 ? 5000 : 200
-  const mage = add(w, 'Magician', 'Human', [-2, -1, 0])
-  mage.kind = 'living'
-  mage.Mass = 70
-  mage.Temperature = 37
+  const mage = add(w, 'Magician', 'Human', [-2, -1, 0], {
+    ...defaults.Ground, kind: 'living', Mass: 70, Temperature: 37,
+  })
   mage.Energy = pool(capacity)
   mage.Energy.Replenishment = i > 1 && i < 4 ? 20 : 7
   w.executor = mage.Identity
   if (i === 0) return w
-  const crystal = add(w, 'Aether crystal', 'Crystal', [2, 2, 0])
-  crystal.kind = 'crystal'
+  const crystal = add(w, 'Aether crystal', 'Crystal', [2, 2, 0], { ...defaults.Ground, kind: 'crystal' })
   crystal.Energy = pool(120, 0)
   crystal.Energy.Current = 40
   crystal.Energy.Replenishment = 0
   add(w, 'Water sample', 'Water', [2, -2.4, 0])
   add(w, 'Ground sample', 'Ground', [-2.4, 2.4, 0])
   if (i === 4 || i === 5) {
-    const b = add(w, 'Relay', 'Instrument', [0, 4, 0])
-    b.kind = 'instrument'
+    const b = add(w, 'Relay', 'Instrument', [0, 4, 0], { ...defaults.Ground, kind: 'instrument' })
     b.Energy = pool(400, 0)
     b.Energy.Current = 0
     b.Energy.Replenishment = 0
@@ -43,8 +40,7 @@ export function scenario(i = 1) {
     stored.Energy.Replenishment = 0
   }
   if (i === 5) {
-    const ally = add(w, 'Contributor', 'Human', [-4, 1, 0])
-    ally.kind = 'living'
+    const ally = add(w, 'Contributor', 'Human', [-4, 1, 0], { ...defaults.Ground, kind: 'living' })
     ally.Energy = pool(180)
   }
   if (i === 6) {

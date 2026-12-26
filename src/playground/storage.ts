@@ -3,7 +3,8 @@ import {
   validateSettings,
   type Settings,
 } from '../engine/costs'
-import { finite, newWorld, add, physical, type World } from '../world/model'
+import { finite, newWorld, add, physical, type Entity, type World } from '../world/model'
+import { restoreBody, type Body } from '../world/geometry'
 import { scenario, scenarioNames, type Spell } from '../scenarios/library'
 import { dialog, el, esc, ic } from './ui'
 type Tab = { id: string; name: string; source: string }
@@ -29,7 +30,10 @@ export function validateWorld(w: World) {
     (w.executor !== '' && !w.entities[w.executor]?.Energy)
   )
     throw Error('Invalid version 2 scenario or missing executor.')
-  if (w.rules) w.rules = validateSettings(w.rules)
+  const rules = w.rules && validateSettings(structuredClone(w.rules))
+  if (w.geometryVersion !== undefined && w.geometryVersion !== 1)
+    throw Error('Unsupported world geometry version.')
+  const legacy = w.geometryVersion === undefined
   if (w.discoveries !== undefined && (!Array.isArray(w.discoveries) ||
       !w.discoveries.every(n => typeof n === 'string' && n.trim()) ||
       new Set(w.discoveries).size !== w.discoveries.length))
@@ -37,6 +41,7 @@ export function validateWorld(w: World) {
   finite(w.time, 'World time', 0)
   finite(w.next, 'Identity sequence', 1)
   if (!Number.isSafeInteger(w.next)) throw Error('Invalid identity sequence.')
+  const bodies = new Map<Entity, Body>()
   for (const [id, e] of Object.entries(w.entities)) {
     if (
       !/^ENT-\d+$/.test(id) ||
@@ -62,14 +67,7 @@ export function validateWorld(w: World) {
     finite(e.Condition, 'Condition', 0, 1)
     finite(e.Temperature, 'Temperature', -273.15)
     finite(e.Angle, 'Angle')
-    if (
-      !['Sphere', 'Cube', 'Cuboid', 'Cylinder', 'Cone', 'Plane'].includes(
-        e.Geometry?.shape,
-      ) ||
-      !e.Geometry.dims ||
-      Object.values(e.Geometry.dims).some((v) => !Number.isFinite(v) || v <= 0)
-    )
-      throw Error('Invalid geometry.')
+    bodies.set(e, restoreBody(e, legacy))
     const p = e.Energy
     if (p) {
       for (const k of [
@@ -92,11 +90,10 @@ export function validateWorld(w: World) {
         throw Error('Invalid energy storage.')
     }
   }
-  if (w.blueprints)
-    w.blueprints = Object.fromEntries(
+  const blueprints = w.blueprints && Object.fromEntries(
       Object.entries(w.blueprints).map(([key, bp]) => [
         key,
-        sanitizeBlueprint(bp),
+        sanitizeBlueprint(bp, w.geometryVersion),
       ]),
     )
   for (const l of w.links)
@@ -104,12 +101,17 @@ export function validateWorld(w: World) {
       throw Error('Invalid portal endpoints.')
   for (const m of Object.values(w.meters ?? {}))
     for (const k of ['time', 'input', 'output'] as const) finite(m[k], k, 0)
+  for (const [e, body] of bodies) Object.assign(e, body)
+  if (rules) w.rules = rules
+  if (blueprints) w.blueprints = blueprints
+  w.geometryVersion = 1
   return w
 }
-function sanitizeBlueprint(data: ReturnType<typeof physical>) {
+function sanitizeBlueprint(data: ReturnType<typeof physical>, geometryVersion: World['geometryVersion']) {
   if (!data || typeof data !== 'object')
     throw Error('Invalid blueprint payload.')
   const test = newWorld('Validation')
+  test.geometryVersion = geometryVersion
   const sample = add(test, 'Sample', 'Ground', [0, 0, 0])
   const keys = Object.keys(physical(sample))
   for (const key of keys) {
@@ -130,7 +132,7 @@ export async function importBlueprint(world: World) {
     ['__proto__', 'prototype', 'constructor'].includes(f.name)
   )
     throw Error('Choose a named version 2 blueprint file.')
-  const data = sanitizeBlueprint(f.data)
+  const data = sanitizeBlueprint(f.data, f.geometryVersion)
   world.blueprints = { ...world.blueprints, [f.name]: data }
   return f.name
 }

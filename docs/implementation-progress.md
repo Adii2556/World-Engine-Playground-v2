@@ -1,5 +1,11 @@
 # Physical energy overhaul · developer checkpoint
 
+**Milestone 2 complete on `overhaul/physical-energy`.** Ordinary matter now uses a shared mass, density and geometry calculation in native operations, sandbox editing and persistence. Quantity is a writable mass alias. Gains in matter enter the existing fee calculation before the change commits. Geometry revision 1 migrates old v2 worlds and blueprints, including mass-bearing planes. The [language guide](language.md#sizing-ordinary-matter) records precedence and plane behavior. The [architecture guide](architecture.md#persistence-and-determinism) records migration policy.
+
+**Verification.** All 109 Vitest cases passed, including 18 geometry cases. TypeScript checking and the production build passed. All 13 Playwright cases passed against the built HTML, including migration of the live world, reset baseline and saved scenario followed by a sandbox mass edit and reload. No new balancing coefficients were introduced.
+
+**Resume at Milestone 3.** Extend the prepared action in `src/engine/native.ts` and the quote in `src/engine/costs.ts` to carry physical energy components. Start with a single before/after state and use the conversion functions in `src/world/units.ts`. Verify the same component quote in a cloned estimate, a successful execution and an insufficient-supply failure before changing additional fee categories. Milestones 3–16 remain open.
+
 **Milestone 1 complete on `overhaul/physical-energy`.** The shared registry supplies material definitions to headless casts, sandbox creation and laboratory settings. Wood and Iron require discovery. Settings revision 1 migrates saved registries across workspace and scenario loading. `src/world/units.ts` defines J/ME conversion, including executor efficiency. The [registry reference](material-registry.md) records units, representative values and provisional coefficients.
 
 | Milestone 1 verification | Result |
@@ -9,7 +15,6 @@
 | TypeScript and Vite production build | Passed |
 | Playwright against the production build | 12 passed, including reload and resave of legacy world, baseline, workspace settings and saved scenario |
 
-**Resume at Milestone 2.** Inspect `src/world/geometry.ts`, `add` in `src/world/model.ts`, and the Create, Modify and Transform paths in `src/engine/native.ts`. First specify how to resolve mass, quantity, density and dimensions for existing saves and new ordinary matter, including planes. Verify this rule on both creation and mutation before integrating physical prices. Milestones 2–16 remain open in the [implementation plan](implementation-plan.md).
 
 ## Milestone 0 baseline
 

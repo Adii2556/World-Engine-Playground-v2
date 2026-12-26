@@ -1,4 +1,4 @@
-import { derived } from './geometry'
+import { defaultBody, derived, resolveBody, type Body } from './geometry'
 import { defaults, type Material } from './materials'
 import { finite } from './units'
 export { defaults, type Material } from './materials'
@@ -45,6 +45,7 @@ export type Entity = {
 }
 export type World = {
   version: 2
+  geometryVersion?: 1
   discoveries?: string[]
   blueprints?: Record<string, ReturnType<typeof physical>>
   rules?: import('../engine/costs').Settings
@@ -81,6 +82,7 @@ export function pool(max: number, reserve = 5): Pool {
 export function newWorld(name: string): World {
   return {
     version: 2,
+    geometryVersion: 1,
     name,
     time: 0,
     next: 1,
@@ -96,9 +98,11 @@ export function add(
   material: string,
   pos: Vec,
   def?: Material,
+  body?: Body,
 ): Entity {
   const registry = w.rules?.materials ?? defaults
   def ??= Object.hasOwn(registry, material) ? registry[material] : registry.Ground
+  body = body ? resolveBody(def.kind, body, body) : defaultBody(def)
   const Identity = 'ENT-' + String(w.next++).padStart(3, '0')
   const e: Entity = {
     Identity,
@@ -110,21 +114,10 @@ export function add(
     Velocity: [0, 0, 0],
     Acceleration: [0, 0, 0],
     Temperature: def.Temperature,
-    Mass: def.Mass,
+    ...body,
     Condition: 1,
-    Geometry: {
-      tag: 'geometry',
-      shape: def.shape,
-      dims:
-        def.shape === 'Cube'
-          ? { Length: 1 }
-          : def.shape === 'Cone'
-            ? { Radius: 0.5, Height: 1 }
-            : { Radius: 0.5 },
-    },
     Angle: 0,
     TimeRate: 1,
-    Density: def.Density,
     Pressure: 101325,
     Resistance: 1,
     bound: false,
