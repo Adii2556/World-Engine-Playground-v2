@@ -1,5 +1,18 @@
 # Physical energy overhaul · developer checkpoint
 
+**Milestone 1 complete on `overhaul/physical-energy`.** The shared registry supplies material definitions to headless casts, sandbox creation and laboratory settings. Wood and Iron require discovery. Settings revision 1 migrates saved registries across workspace and scenario loading. `src/world/units.ts` defines J/ME conversion, including executor efficiency. The [registry reference](material-registry.md) records units, representative values and provisional coefficients.
+
+| Milestone 1 verification | Result |
+|---|---|
+| Targeted registry and laboratory tests | 14 passed |
+| Full Vitest suite | 91 passed across 9 files |
+| TypeScript and Vite production build | Passed |
+| Playwright against the production build | 12 passed, including reload and resave of legacy world, baseline, workspace settings and saved scenario |
+
+**Resume at Milestone 2.** Inspect `src/world/geometry.ts`, `add` in `src/world/model.ts`, and the Create, Modify and Transform paths in `src/engine/native.ts`. First specify how to resolve mass, quantity, density and dimensions for existing saves and new ordinary matter, including planes. Verify this rule on both creation and mutation before integrating physical prices. Milestones 2–16 remain open in the [implementation plan](implementation-plan.md).
+
+## Milestone 0 baseline
+
 **Milestone 0 complete, 2026-12-26.** Branch `overhaul/physical-energy` starts at `b7757f2`. This checkpoint adds the audit and the [milestone plan](implementation-plan.md). The application still uses its v2 pricing. The baseline included a pre-existing working-tree edit to `vite.config.ts`. Two untracked Windows launchers were also present. These three files are outside the checkpoint.
 
 ## Reference spell
@@ -48,7 +61,3 @@ The first two spells produced the same mass (0.1 kg), radius, temperature and fi
 | Redraw with pixel readback, 64 entities | 60 | 7.8 | 12.6 |
 
 These are single-run baselines. Repeat the same workloads on comparable hardware at M16. The earlier v2 delivery measurements remain in [verification](verification.md).
-
-## Resume at Milestone 1
-
-On `overhaul/physical-energy`, start with `Material` and `defaults` in `src/world/model.ts`, `defaultSettings` and `validateSettings` in `src/engine/costs.ts`, and the existing custom-material and migration cases in `tests/laboratory.test.ts`. Extend and validate the registry, supply defaults for old rules while preserving overrides, and centralize J/ME conversion. Verify 5,000 J → 1 ME, 50,000 J → 10 ME, invalid inputs, old v2 settings and discovery-gated Wood and Iron. Run the targeted tests, full suites and build before checkpointing. Milestones 1–16 are pending. This audit selected no new balance coefficients.

@@ -2,6 +2,38 @@ import { expect, test } from '@playwright/test'
 
 const url = new URL('../../dist/index.html', import.meta.url).href
 
+test('reloads legacy registry settings for the workspace, reset baseline and scenario library', async ({ page }) => {
+  await page.goto(url)
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  await save.click()
+  await page.evaluate(() => {
+    const key = 'world-engine.workspace.v2'
+    const workspace = JSON.parse(localStorage.getItem(key)!)
+    const rules = workspace.settings
+    delete rules.materialRegistryVersion
+    delete rules.materials.Iron
+    delete rules.materials.Wood
+    rules.materials.Water = { kind: 'matter', Mass: 7, Density: 990, Temperature: 25, shape: 'Sphere' }
+    rules.materials.Clay = { ...rules.materials.Water, Mass: 4 }
+    workspace.world.rules = rules
+    workspace.baseline.rules = rules
+    workspace.scenarios = [{ ...workspace.world, name: 'Legacy clay sample' }]
+    localStorage.setItem(key, JSON.stringify(workspace))
+  })
+  await page.reload()
+  await save.click()
+  const data = await page.evaluate(() => JSON.parse(localStorage.getItem('world-engine.workspace.v2')!))
+  expect(data.scenarios[0].name).toBe('Legacy clay sample')
+  for (const rules of [data.settings, data.world.rules, data.baseline.rules, data.scenarios[0].rules]) {
+    expect(rules.materialRegistryVersion).toBe(1)
+    expect(rules.materials.Water).toMatchObject({ Mass: 7, Density: 990, Temperature: 25, State: 'liquid' })
+    expect(rules.materials.Clay.Mass).toBe(4)
+    expect(rules.materials.Iron.State).toBe('solid')
+    expect(rules.materials.Wood.State).toBe('solid')
+  }
+  expect(data.world.discoveries ?? []).toEqual([])
+})
+
 test('creates and discovers a material, applies laws and restores discovery on reload', async ({ page }) => {
   await page.goto(url)
   const button = (name: string) => page.getByRole('button', { name, exact: true })

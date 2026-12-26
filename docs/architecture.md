@@ -56,7 +56,7 @@ Reference capacity benchmarks are 20–30 ME for a newborn, 150–200 for an ord
 | Space | Paired portal anchors, local displacement scaling, isolation | Portal entry is sampled at clock-step endpoints within 0.75 m. Large steps can skip an entrance. Spatial scale applies to the target’s own travel. |
 | Time | Local rates, freeze and restoration of a recorded entity’s physical properties | A record requires the original identity to exist. Energy balances, identity creation, active spells and the global clock stay outside restoration. |
 | Complexity | Separate class set, structural depth, requested precision, observed scale, knowledge proxy, projected fee and difficulty | Weights are editable. The metrics support comparisons within experiments. They do not establish canonical tiers. |
-| Exchange | Configurable base fees, magnitude, quantity, complexity, precision, duration, resistance and maintenance coefficients | Duration and maintenance contribute experimental prices. Continuous physical maintenance, binding contests and universal energy conversion remain research questions. |
+| Exchange | Configurable fees and a fixed physical equivalent of 5,000 J per ME | Operation fees use the existing policy. Outcome-based quotes and continuous physical maintenance are scheduled in the overhaul plan. |
 
 The One Wizard’s universal compiler contributes knowledge and instantaneous fictional compilation. Executors supply energy. Open questions include permanent pricing, reserve exceptions, the authority required for advanced reassignment, realistic resistance, biological growth and causal time travel.
 
@@ -69,7 +69,7 @@ Scenario and spell files are human-readable version 2 JSON. A workspace save als
 
 Each browser scheduling cycle visits running machines in creation order. Each gets up to 80 bytecode instructions and yields after one native operation. The optional world clock advances once after the group. All casts share the same entities, reserve checks and per-second meters. The UI admits eight active casts and retains up to 24 process records. The interpreter budget applies to each cast independently. Machine state, movement trails, and debugger history last for the session.
 
-A paid Identify or Scan commits the observed material name to the world registry. The five built-ins remain known. Optional material definitions provide creation defaults after discovery. A material without a configured definition can still be duplicated from a physical blueprint. Basalt is provided as an experimental definition in new laboratory settings. Version 2 worlds without discovery data start with the five built-ins.
+A paid Identify or Scan commits the observed material name to the world registry. Version 2 worlds without discovery data start with the five built-ins. Basalt, Wood and Iron have creation defaults available after discovery. A material without a configured definition can still be duplicated from a physical blueprint. See the [material registry and energy units](material-registry.md) for the properties, conversion API and settings migration.
 
 ApplyForce computes impulse as force times duration, then adds impulse divided by positive mass to velocity. The cost policy sees impulse magnitude, mass, duration and resistance. Time advances through the world clock. The viewport retains up to 24 distinct sampled positions per live entity and clears history on world replacement.
 

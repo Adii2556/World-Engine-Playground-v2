@@ -1,4 +1,8 @@
 import { derived } from './geometry'
+import { defaults, type Material } from './materials'
+import { finite } from './units'
+export { defaults, type Material } from './materials'
+export { finite } from './units'
 import { directions, materials } from '../language/catalog'
 export type Vec = [number, number, number]
 export type Geometry = {
@@ -53,50 +57,6 @@ export type World = {
   links: { a: string; b: string }[]
   transfers: { a: string; b: string; amount: number; time: number }[]
 }
-export type Material = {
-  kind: string
-  Temperature: number
-  Density: number
-  Mass: number
-  shape: string
-}
-export const defaults: Record<string, Material> = {
-  Water: {
-    kind: 'matter',
-    Temperature: 20,
-    Density: 1000,
-    Mass: 1,
-    shape: 'Sphere',
-  },
-  Fire: {
-    kind: 'phenomenon',
-    Temperature: 600,
-    Density: 0.3,
-    Mass: 0.1,
-    shape: 'Cone',
-  },
-  Ground: {
-    kind: 'matter',
-    Temperature: 18,
-    Density: 2200,
-    Mass: 2,
-    shape: 'Cube',
-  },
-  Air: {
-    kind: 'matter',
-    Temperature: 20,
-    Density: 1.225,
-    Mass: 0.2,
-    shape: 'Sphere',
-  },
-  Energy: {
-    kind: 'energy',
-    Temperature: 20,
-    Density: 0,
-    Mass: 0,
-    shape: 'Sphere',
-  },
-}
 export function knowsMaterial(w: World, name: string) {
   return materials.includes(name) || (w.discoveries ?? []).includes(name)
 }
@@ -135,8 +95,10 @@ export function add(
   name: string,
   material: string,
   pos: Vec,
-  def: Material = defaults[material] ?? defaults.Ground,
+  def?: Material,
 ): Entity {
+  const registry = w.rules?.materials ?? defaults
+  def ??= Object.hasOwn(registry, material) ? registry[material] : registry.Ground
   const Identity = 'ENT-' + String(w.next++).padStart(3, '0')
   const e: Entity = {
     Identity,
@@ -216,16 +178,6 @@ export function field(base: any, key: string) {
   }
   if (base?.tag === 'envelope') return base[key]
   throw Error('Invalid property ' + key)
-}
-export function finite(
-  n: number,
-  label: string,
-  min = -Infinity,
-  max = Infinity,
-) {
-  if (!Number.isFinite(n) || n < min || n > max)
-    throw Error(label + ' is outside its permitted range.')
-  return n
 }
 export function physical(e: Entity) {
   const {

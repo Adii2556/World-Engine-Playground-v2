@@ -1,4 +1,5 @@
-import { defaults, finite, type Material } from '../world/model'
+import { defaults, validateMaterials } from '../world/materials'
+import { finite } from '../world/units'
 import type { Action, Args } from './native'
 export type Policy = {
   operation: Record<string, number>
@@ -31,7 +32,8 @@ export const basePolicy: Policy = {
 }
 export const defaultSettings = {
   cost: basePolicy,
-  materials: { ...defaults, Basalt: { ...defaults.Ground, Density: 2900, Mass: 3 } } as Record<string, Material>,
+  materialRegistryVersion: 1,
+  materials: structuredClone(defaults),
   tiers: { intermediate: 20, advanced: 50 },
   recoveryPeriod: 60,
   growthPerCycle: 0,
@@ -83,20 +85,7 @@ export function validateSettings(s: Settings): Settings {
   finite(s.tiers.intermediate, 'Intermediate threshold', 0)
   finite(s.tiers.advanced, 'Advanced threshold', 0)
   if (s.tiers.intermediate >= s.tiers.advanced) throw Error('Advanced threshold must exceed intermediate.')
-  for (const k of Object.keys(defaults))
-    if (!Object.hasOwn(s.materials, k)) throw Error('Missing built-in material ' + k + '.')
-  for (const [name, m] of Object.entries(s.materials)) {
-    if (!name.trim() || name !== name.trim() || ['__proto__', 'prototype', 'constructor'].includes(name))
-      throw Error('Invalid material name.')
-    if (!m || typeof m !== 'object') throw Error('Invalid definition for ' + name + '.')
-    finite(m.Mass, 'Mass', 0)
-    finite(m.Density, 'Density', 0)
-    finite(m.Temperature, 'Temperature', -273.15)
-    if (
-      !['matter', 'phenomenon', 'energy'].includes(m.kind) ||
-      !['Sphere', 'Cube', 'Cone'].includes(m.shape)
-    )
-      throw Error('Invalid material category or default shape.')
-  }
+  s.materials = validateMaterials(s.materials, s.materialRegistryVersion)
+  s.materialRegistryVersion = defaultSettings.materialRegistryVersion
   return s
 }
