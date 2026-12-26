@@ -3,7 +3,7 @@ import { classify } from '../engine/classification'
 import { compile, defaultModules } from '../language/compiler'
 import { Fault, type Program } from '../language/ast'
 import { signatures, units } from '../language/catalog'
-import { Machine, show, type Entry } from '../engine/runtime'
+import { estimateProgram, Machine, show, type Entry } from '../engine/runtime'
 import { defaultSettings, type Settings } from '../engine/costs'
 import { add, available, knowsMaterial, type World, type Entity } from '../world/model'
 import { advance } from '../world/simulation'
@@ -400,6 +400,7 @@ function renderInspector() {
         kv('Spell consumption', format(vm?.spent ?? 0) + ' ME') +
         (vm ? '<details id="energy-detail"><summary>Consumption breakdown</summary>' +
           kv('Focused cast', '#' + casts.find(c => c.machine === vm)?.id + ' · ' + vm.executor) +
+          kv('Physical work', format(vm.consumption.physicalJ) + ' J') +
           Object.entries(vm.consumption.components).map(([k,v]) => kv(k, format(v) + ' ME')).join('') +
           kv('Principal sent', format(vm.consumption.sent) + ' ME') +
           kv('Delivered', format(vm.consumption.received) + ' ME') +
@@ -572,12 +573,7 @@ function compileCurrent() {
 }
 function estimate() {
   if (!program && !compileCurrent()) return
-  const preview = new Machine(
-    program!,
-    structuredClone(world),
-    world.executor,
-    { materials: settings.materials, policy: settings.cost, budget: 3000 },
-  ).run()
+  const preview = estimateProgram(program!, world, world.executor, { materials: settings.materials, policy: settings.cost })
   lastEstimate = preview.spent
   estimateReady = true
   message(
@@ -588,6 +584,7 @@ function estimate() {
       preview.reason,
     {
       classification: classify(program!, preview, settings.classification, settings.tiers),
+      physicalJ: preview.consumption.physicalJ,
       operations: preview.logs
         .filter((e) => e.details)
         .map((e) => ({ operation: e.text, ...e.details })),

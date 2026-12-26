@@ -23,7 +23,7 @@ The keys in `src/world/materials.ts` identify the records. Laboratory settings e
 | Temporary strength factor | Dimensionless ordinary-matter default of 0.775. The permitted range is 0.75–0.80. |
 | Phenomenon energy per area | Fire has a provisional reference value of 5,000 J/m². Its existing 0.1 kg default provides a separate mass for motion. |
 
-An omitted property means the registry has no representative value for it. Ground represents a mixed material, for example, so its record omits a melting point. Energy has its own category. The supplied values are simulation approximations. Spell charging still uses the existing fee policy. Thermal, motion and structural calculations will use the data in later milestones.
+The supplied values are simulation approximations. Ground represents a mixed material, so its record omits a melting point. Energy has its own category. New ordinary matter draws on the materialization coefficient. Custom matter without this coefficient uses the shared 5,000 J/kg default. Thermal, motion and structural calculations will use their respective properties in later milestones.
 
 ## Physical energy conversion
 

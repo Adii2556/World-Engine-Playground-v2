@@ -92,7 +92,14 @@ export function newWorld(name: string): World {
     transfers: [],
   }
 }
-export function add(
+function nextIdentity(w: World) {
+  if (!Number.isSafeInteger(w.next) || w.next < 1 || w.next >= Number.MAX_SAFE_INTEGER)
+    throw Error('Invalid or exhausted entity identity sequence.')
+  const id = 'ENT-' + String(w.next).padStart(3, '0')
+  if (Object.hasOwn(w.entities, id)) throw Error('Entity identity is already in use.')
+  return id
+}
+export function proposeEntity(
   w: World,
   name: string,
   material: string,
@@ -103,9 +110,8 @@ export function add(
   const registry = w.rules?.materials ?? defaults
   def ??= Object.hasOwn(registry, material) ? registry[material] : registry.Ground
   body = body ? resolveBody(def.kind, body, body) : defaultBody(def)
-  const Identity = 'ENT-' + String(w.next++).padStart(3, '0')
-  const e: Entity = {
-    Identity,
+  return {
+    Identity: nextIdentity(w),
     Name: name,
     Material: material,
     kind: def.kind,
@@ -124,8 +130,15 @@ export function add(
     scale: 1,
     isolated: false,
   }
-  w.entities[Identity] = e
+}
+export function insertEntity(w: World, e: Entity) {
+  if (e.Identity !== nextIdentity(w)) throw Error('Prepared entity identity is stale.')
+  w.entities[e.Identity] = e
+  w.next++
   return e
+}
+export function add(w: World, name: string, material: string, pos: Vec, def?: Material, body?: Body) {
+  return insertEntity(w, proposeEntity(w, name, material, pos, def, body))
 }
 export function entity(w: World, id: string): Entity {
   if (!Object.hasOwn(w.entities, id))

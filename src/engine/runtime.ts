@@ -36,7 +36,7 @@ export type Charge = (
   vm: Machine,
 ) => Record<string, any>
 import { special } from './special'
-import { charge, transfer, Exhausted } from './energy'
+import { prepareCharge, transfer, Exhausted } from './energy'
 import type { Policy } from './costs'
 type Frame = {
   code: Op[]
@@ -88,7 +88,7 @@ export class Machine {
   steps = 0
   completed = 0
   spent = 0
-  readonly consumption = { components: {} as Record<string, number>, sent: 0, received: 0, loss: 0 }
+  readonly consumption = { components: {} as Record<string, number>, physicalJ: 0, sent: 0, received: 0, loss: 0 }
   maxScale = 0
   reason = ''
   line = 1
@@ -389,10 +389,13 @@ export class Machine {
               )
             },
           )
-          const details =
-            this.options.charge?.(a.name, action, args, this) ??
-            charge(a.name, action, args, this, this.options.policy ?? this.world.rules?.cost)
+          const custom = this.options.charge?.(a.name, action, args, this)
+          const payment = custom == null
+            ? prepareCharge(a.name, action, args, this, this.options.policy ?? this.world.rules?.cost)
+            : undefined
           const value = action.apply()
+          payment?.commit()
+          const details = payment?.details ?? custom
           this.result = {
             tag: 'envelope',
             Status: 'Success',
@@ -465,4 +468,9 @@ export class Machine {
     while (this.active) this.step()
     return this
   }
+}
+
+export function estimateProgram(program: Program, world: World, executor = world.executor,
+  options: Pick<Machine['options'], 'materials' | 'policy' | 'budget'> = {}) {
+  return new Machine(program, structuredClone(world), executor, { budget: 3000, ...options }).run()
 }

@@ -65,11 +65,10 @@ export function classify(
     precision: precision * weights.precision,
     scale: scale * weights.scale,
     requiredKnowledge: knowledge * weights.knowledge,
-    estimatedCost: cost * weights.cost,
     executionDifficulty: difficulty * weights.difficulty,
   }
-  const score = Object.values(metrics).reduce((sum, n) => sum + n, 0)
+  const score = Object.values(metrics).reduce((sum, n) => sum + n, cost * weights.cost)
   const tier = score >= tiers.advanced ? 'III' : score >= tiers.intermediate ? 'II' : 'I'
-  return { classes: program.classes, ...metrics, score, tier }
+  return { classes: program.classes, ...metrics, estimatedCost: cost, score, tier }
 
 }

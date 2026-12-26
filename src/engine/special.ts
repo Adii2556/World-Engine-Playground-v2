@@ -1,5 +1,6 @@
 import { entity, finite, ref, physical } from '../world/model'
 import type { Extension } from './native'
+import { materializationWork } from './costs'
 export const special: Extension = (name, a, ctx) => {
   const w = ctx.world
   if (!['Spatial', 'Temporal'].includes(name.split('.')[0])) return
@@ -26,11 +27,13 @@ export const special: Extension = (name, a, ctx) => {
   }
   if (name === 'Temporal.Reverse') {
     const e = entity(w, a.State.id)
+    const restored = structuredClone(a.State.data)
     return {
       target: e.Identity,
-      quantity: e.kind === 'matter' ? Math.max(0, a.State.data.Mass - e.Mass) : 0,
+      quantity: e.kind === 'matter' ? Math.max(0, restored.Mass - e.Mass) : 0,
+      workJ: materializationWork(restored.kind, e.Mass, restored.Mass, ctx.materials[restored.Material]),
       apply: () => {
-        Object.assign(e, structuredClone(a.State.data))
+        Object.assign(e, restored)
         return ref(e.Identity)
       },
     }

@@ -35,6 +35,8 @@ it('scales matter cubically while fire retains its effective mass', () => {
 })
 
 it('resolves mass aliases, density and aspect ratios through creation and edits', () => {
+  const world = scenario()
+  world.entities[world.executor].Energy!.Output = 150
   const vm = cast(`X=Create(Water,Geometry=Cuboid(1,2,3),Quantity=100)
 D=Observe(X.Density)
 Modify(X.Quantity,800)
@@ -46,7 +48,7 @@ Modify.Transform(X,Cuboid(2,3,4))
 Q=Observe(X.Quantity)
 Y=Create(Observe.Scan(X),Mass=3)
 V=Observe(Y.Volume)
-Z=Create(Water,Geometry=Cube(1),Density=10,Mass=10)`)
+Z=Create(Water,Geometry=Cube(1),Density=10,Mass=10)`, world)
   expect(vm.variables.get('D')).toBeCloseTo(10 / 6)
   expect(vm.variables.get('L')).toBeCloseTo(2)
   expect(vm.variables.get('M')).toBeCloseTo(48)
@@ -96,7 +98,8 @@ Temporal.Reverse(S)`)
   for (const [name, gain] of [['Modify.Transform', 6], ['Temporal.Reverse', 6]] as const) {
     const entry = vm.logs.find(l => l.details?.operation === name)!.details!
     expect(entry.quantity).toBeCloseTo(gain, 12)
-    expect(entry.breakdown.quantity).toBeCloseTo(gain * 0.035, 12)
+    expect(entry.componentsJ.materialization).toBeCloseTo(gain * 5_000, 12)
+    expect(entry.breakdown.quantity).toBe(0)
   }
   const world = scenario(), target = world.entities['ENT-003'], before = structuredClone(target)
   const failed = new Machine(compile('Modify.Transform(Observe.Search(Name="Water sample").First,Cube(10))'), world).run()

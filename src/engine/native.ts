@@ -1,5 +1,6 @@
 import {
-  add,
+  proposeEntity,
+  insertEntity,
   entity,
   finite,
   physical,
@@ -15,6 +16,7 @@ import {
 } from '../world/model'
 import { writable } from '../language/catalog'
 import { defaultBody, massFromQuantity, measure, resolveBody } from '../world/geometry'
+import { materializationWork, type PhysicalWork } from './costs'
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
@@ -22,6 +24,8 @@ export type Action = {
   quantity?: number
   resistance?: number
   complexity?: number
+  workJ?: PhysicalWork
+  transfer?: { sent: number; delivered: number; recipient: Entity }
   target?: string
 }
 export type Context = {
@@ -155,25 +159,24 @@ export function prepare(
       if (a[p] !== undefined) finite(a[p], p, 0)
     for (const p of ['Duration', 'Precision'])
       if (a[p] !== undefined) finite(a[p], p, 0)
+    const proposed = proposeEntity(w, a.Name ?? bp?.Name ?? mat, mat, pos, material, body)
+    if (bp) Object.assign(proposed, structuredClone(bp))
+    Object.assign(proposed, {
+      Name: a.Name ?? bp?.Name ?? mat,
+      Temperature: temp,
+      ...body,
+      Position: [...pos],
+      Velocity: [...velocity],
+      Direction: [...direction],
+      Acceleration: a.Acceleration?.v ?? proposed.Acceleration,
+      Pressure: a.Pressure ?? proposed.Pressure,
+      Angle: a.Angle ?? proposed.Angle,
+    })
     return {
-      quantity: body.Mass,
+      quantity: proposed.Mass,
+      workJ: materializationWork(proposed.kind, 0, proposed.Mass, ctx.materials[mat]),
       complexity: Object.keys(a).length,
-      apply: () => {
-        const e = add(w, a.Name ?? bp?.Name ?? mat, mat, pos, material, body)
-        if (bp) Object.assign(e, structuredClone(bp))
-        Object.assign(e, {
-          Name: a.Name ?? bp?.Name ?? mat,
-          Temperature: temp,
-          ...body,
-          Position: [...pos],
-          Velocity: [...velocity],
-          Direction: [...direction],
-          Acceleration: a.Acceleration?.v ?? e.Acceleration,
-          Pressure: a.Pressure ?? e.Pressure,
-          Angle: a.Angle ?? e.Angle,
-        })
-        return ref(e.Identity)
-      },
+      apply: () => ref(insertEntity(w, proposed).Identity),
     }
   }
   if (name === 'Destroy') {
@@ -201,6 +204,7 @@ export function prepare(
     return {
       target: e.Identity,
       quantity: e.kind === 'matter' ? Math.max(0, body.Mass - e.Mass) : e.Mass,
+      workJ: materializationWork(e.kind, e.Mass, body.Mass, ctx.materials[e.Material]),
       magnitude: key === 'Geometry' ? 1 : key === 'Density'
         ? Math.abs(body.Density - e.Density) : Math.abs(body.Mass - e.Mass),
       resistance: transform ? undefined : e.Resistance,

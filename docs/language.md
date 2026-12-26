@@ -1,5 +1,5 @@
 # World Engine language · edition 2
-The One Wizard built a universal compiler. Access, range and compilation have no magical price or delay. Each activation has one executor. Self is its immutable identity. Observation and changes draw on that executor. Binding restricts voluntary withdrawal. Completed instructions survive failure. Costs, proficiency classification, recovery periods and conversion to physical energy remain experimental.
+The One Wizard built a universal compiler. Access, range and compilation have no magical price or delay. Each activation has one executor. Self is its immutable identity. Observation and changes draw on that executor. Binding restricts voluntary withdrawal. Completed instructions survive failure. One ME corresponds to 5,000 J. Pricing coefficients, proficiency classification and recovery periods remain experimental.
 
 ## Grammar
 ```
@@ -87,7 +87,7 @@ For an entity of kind `matter`, mass in kg equals density in kg/m³ times volume
 | Dimensions and mass or quantity | Keep both. Calculate the density they imply. |
 | Dimensions, density and mass or quantity | Check all three. A mismatch beyond a relative tolerance of 10⁻¹² fails before payment. Zero must match exactly. |
 
-Mass and Quantity are alternative inputs, as are Geometry, Radius and Diameter. The same rules apply to a scanned blueprint, using its stored properties as defaults. A mass-only edit, including `Modify(x.Quantity,100)` for 10 kg, resizes the existing shape at fixed density. A density-only edit holds dimensions fixed and changes mass. Writing Geometry or calling Modify.Transform holds density fixed and changes mass. Gained kilograms enter the existing quantity fee on these edits and on temporal restoration. Removing mass gives no energy refund.
+Mass and Quantity are alternative inputs, as are Geometry, Radius and Diameter. The same rules apply to a scanned blueprint, using its stored properties as defaults. A mass-only edit, including `Modify(x.Quantity,100)` for 10 kg, resizes the existing shape at fixed density. A density-only edit holds dimensions fixed and changes mass. Writing Geometry or calling Modify.Transform holds density fixed and changes mass. Gained kilograms incur the material's physical materialization cost on these edits and on temporal restoration. Executor efficiency determines the ME supply required. Removing mass gives no energy refund.
 
 `Plane(length,width)` has one face with area length × width, zero volume and zero ordinary mass. Use a Cuboid with positive height for a material sheet with mass. Giving a plane positive ordinary mass fails. Setting a solid to zero mass at positive density collapses all its dimensions to zero. Giving it mass again grows the same shape from unit proportions. Geometry constructors require positive dimensions.
 

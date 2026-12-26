@@ -1,5 +1,5 @@
-import { defaults, validateMaterials } from '../world/materials'
-import { finite } from '../world/units'
+import { DEFAULT_MATERIALIZATION_J_PER_KG, defaults, validateMaterials, type Material } from '../world/materials'
+import { finite, joulesToME } from '../world/units'
 import type { Action, Args } from './native'
 export type Policy = {
   operation: Record<string, number>
@@ -47,26 +47,41 @@ export const defaultSettings = {
   },
 }
 export type Settings = typeof defaultSettings
-export function quote(name: string, action: Action, a: Args, policy: Policy) {
+export type PhysicalWork = Partial<Record<'materialization' | 'thermal' | 'kinetic' | 'potential' |
+  'structural' | 'reconstruction' | 'spatial' | 'temporal', number>>
+
+export function materializationWork(kind: string, beforeKg: number, afterKg: number, material?: Material): PhysicalWork | undefined {
+  if (kind !== 'matter') return
+  const gained = Math.max(0, afterKg - beforeKg)
+  const coefficient = finite(material?.MaterializationJPerKg ?? DEFAULT_MATERIALIZATION_J_PER_KG, 'Materialization coefficient', 0)
+  return { materialization: finite(gained * coefficient, 'Materialization work (J)', gained > 0 && coefficient > 0 ? Number.MIN_VALUE : 0) }
+}
+
+export function quote(name: string, action: Action, a: Args, policy: Policy, efficiency = 1) {
+  const componentsJ = action.workJ ?? {}
+  const physicalJ = finite(Object.values(componentsJ).reduce(
+    (sum, work) => sum + finite(work, 'Physical component (J)', 0), 0,
+  ), 'Physical energy (J)', 0)
+  finite(efficiency, 'Executor efficiency', 0, 1)
+  const physicalME = joulesToME(physicalJ)
+  const supplyME = physicalJ > 0 ? joulesToME(physicalJ, efficiency) : 0
+  const efficiencyLossME = supplyME - physicalME
   const op = policy.operation[name.split('.')[0]]
-  if (op === undefined) return { total: 0, breakdown: {} }
   const factor = policy.mode === 'scaled' ? op : 1
-  const breakdown = {
+  const overhead: Record<string, number> = op === undefined ? {} : {
     operation: op,
-    magnitude: (action.magnitude ?? 0) * policy.magnitude * factor,
-    quantity: (action.quantity ?? 0) * policy.quantity * factor,
+    magnitude: action.workJ ? 0 : (action.magnitude ?? 0) * policy.magnitude * factor,
+    quantity: action.workJ ? 0 : (action.quantity ?? 0) * policy.quantity * factor,
     complexity: (action.complexity ?? 1) * policy.complexity * factor,
     precision: (a.Precision ?? 0) * policy.precision * factor,
     duration: (a.Duration ?? 0) * policy.duration * factor,
     resistance: (action.resistance ?? 0) * policy.resistance * factor,
     maintenance: (a.Duration ?? 0) * policy.maintenance * factor,
   }
-  const total = finite(
-    Object.values(breakdown).reduce((s, n) => s + n, 0),
-    'Estimated cost',
-    0,
-  )
-  return { total, breakdown }
+  const overheadME = Object.values(overhead).reduce((sum, fee) => sum + finite(fee, 'Casting overhead', 0), 0)
+  const total = finite(overheadME + supplyME, 'Estimated cost', 0)
+  const breakdown = action.workJ ? { ...overhead, physical: physicalME, efficiencyLoss: efficiencyLossME } : overhead
+  return { total, breakdown, overheadME, componentsJ, physicalJ, supplyME, efficiencyLossME, efficiency }
 }
 export function validateSettings(s: Settings): Settings {
   if (!['additive', 'scaled'].includes(s.cost.mode))

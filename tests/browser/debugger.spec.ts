@@ -1,5 +1,22 @@
 import { test, expect } from '@playwright/test'
 const url = new URL('../../dist/index.html', import.meta.url).href
+test('uses the estimated materialization work and fee in the live operation log', async ({ page }) => {
+  await page.goto(url)
+  await page.getByLabel('Spell source').fill('W=Create(Water,Mass=2)')
+  await page.getByRole('button', { name: 'Estimate spell cost' }).click()
+  const estimate = JSON.parse((await page.locator('.log.estimate pre').last().textContent())!)
+  const quoted = estimate.operations.find((entry: { operation: string }) => entry.operation === 'Create')
+  expect(quoted).toMatchObject({ physicalJ: 10_000, supplyME: 2, estimated: 3.6 })
+  await expect(page.locator('#entity-count')).toHaveText('4')
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.locator('#runtime-state')).toHaveText('Completed')
+  const actual = JSON.parse((await page.locator('.log.operation pre').last().textContent())!)
+  expect(actual).toMatchObject({
+    actual: quoted.estimated, componentsJ: quoted.componentsJ, remaining: quoted.remaining,
+    efficiency: quoted.efficiency, breakdown: quoted.breakdown,
+  })
+  await expect(page.locator('#entity-count')).toHaveText('5')
+})
 test('works offline, estimates without mutation, pauses, steps and withdraws from a spell', async ({
   page,
   context,

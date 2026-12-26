@@ -25,9 +25,10 @@ export type Material = {
 }
 
 // Experimental starting values. Object-specific calibration belongs to M6.
+export const DEFAULT_MATERIALIZATION_J_PER_KG = 5_000
 const matter = {
   kind: 'matter',
-  MaterializationJPerKg: 5_000,
+  MaterializationJPerKg: DEFAULT_MATERIALIZATION_J_PER_KG,
   StabilizationWPerKg: 5,
   ReconstructionJPerKg: 1_000,
   TemporaryStrengthFactor: 0.775,

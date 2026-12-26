@@ -39,7 +39,7 @@ it('interleaves activations deterministically and reports a concurrently destroy
 it('honours cumulative output across two activations and resets rate windows on clock advancement', () => {
   const w = scenario(),
     e = w.entities[w.executor]
-  e.Energy!.Output = 2
+  e.Energy!.Output = 3 // One 1 kg creation fits in the rate window.
   const cast = () => new Machine(compile('Create(Water)'), w).run()
   expect(cast().state).toBe('finished')
   expect(cast().reason).toContain('output limit')
