@@ -1,6 +1,6 @@
 import { entity, finite, ref, physical } from '../world/model'
 import type { Extension } from './native'
-import { materializationWork } from './costs'
+import { physicalChange } from './thermal'
 export const special: Extension = (name, a, ctx) => {
   const w = ctx.world
   if (!['Spatial', 'Temporal'].includes(name.split('.')[0])) return
@@ -31,7 +31,7 @@ export const special: Extension = (name, a, ctx) => {
     return {
       target: e.Identity,
       quantity: e.kind === 'matter' ? Math.max(0, restored.Mass - e.Mass) : 0,
-      workJ: materializationWork(restored.kind, e.Mass, restored.Mass, ctx.materials[restored.Material]),
+      ...physicalChange(e, restored, ctx.materials),
       apply: () => {
         Object.assign(e, restored)
         return ref(e.Identity)

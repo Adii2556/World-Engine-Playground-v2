@@ -47,7 +47,7 @@ export const defaultSettings = {
   },
 }
 export type Settings = typeof defaultSettings
-export type PhysicalWork = Partial<Record<'materialization' | 'thermal' | 'kinetic' | 'potential' |
+export type PhysicalWork = Partial<Record<'materialization' | 'thermal' | 'phaseChange' | 'phenomenon' | 'kinetic' | 'potential' |
   'structural' | 'reconstruction' | 'spatial' | 'temporal', number>>
 
 export function materializationWork(kind: string, beforeKg: number, afterKg: number, material?: Material): PhysicalWork | undefined {
@@ -81,7 +81,8 @@ export function quote(name: string, action: Action, a: Args, policy: Policy, eff
   const overheadME = Object.values(overhead).reduce((sum, fee) => sum + finite(fee, 'Casting overhead', 0), 0)
   const total = finite(overheadME + supplyME, 'Estimated cost', 0)
   const breakdown = action.workJ ? { ...overhead, physical: physicalME, efficiencyLoss: efficiencyLossME } : overhead
-  return { total, breakdown, overheadME, componentsJ, physicalJ, supplyME, efficiencyLossME, efficiency }
+  return { total, breakdown, overheadME, componentsJ, physicalJ, supplyME, efficiencyLossME, efficiency,
+    heatRemovedJ: action.heatRemovedJ ?? 0 }
 }
 export function validateSettings(s: Settings): Settings {
   if (!['additive', 'scaled'].includes(s.cost.mode))

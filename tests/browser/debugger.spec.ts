@@ -1,5 +1,20 @@
 import { test, expect } from '@playwright/test'
 const url = new URL('../../dist/index.html', import.meta.url).href
+test('reconciles cooling work and released heat in the estimate and the live ledger', async ({ page }) => {
+  await page.goto(url)
+  await page.getByLabel('Spell source').fill('W=Create(Water,Mass=0.01,Temperature=-10)')
+  await page.getByRole('button', { name: 'Estimate spell cost' }).click()
+  const preview = JSON.parse((await page.locator('.log.estimate pre').last().textContent())!)
+  expect(preview).toMatchObject({ physicalJ: 1200, heatRemovedJ: 4600 })
+  await expect(page.locator('#entity-count')).toHaveText('4')
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.locator('#runtime-state')).toHaveText('Completed')
+  const details = JSON.parse((await page.locator('.log.operation pre').last().textContent())!)
+  expect(details).toMatchObject({ physicalJ: preview.physicalJ, heatRemovedJ: preview.heatRemovedJ,
+    componentsJ: { materialization: 50, thermal: 315, phaseChange: 835 } })
+  await page.locator('#energy-detail summary').click()
+  await expect(page.locator('#energy-detail')).toContainText('Heat released to surroundings')
+})
 test('uses the estimated materialization work and fee in the live operation log', async ({ page }) => {
   await page.goto(url)
   await page.getByLabel('Spell source').fill('W=Create(Water,Mass=2)')

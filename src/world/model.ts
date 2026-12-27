@@ -1,5 +1,5 @@
 import { defaultBody, derived, resolveBody, type Body } from './geometry'
-import { defaults, type Material } from './materials'
+import { checkTemperature, defaults, type Material } from './materials'
 import { finite } from './units'
 export { defaults, type Material } from './materials'
 export { finite } from './units'
@@ -138,7 +138,9 @@ export function insertEntity(w: World, e: Entity) {
   return e
 }
 export function add(w: World, name: string, material: string, pos: Vec, def?: Material, body?: Body) {
-  return insertEntity(w, proposeEntity(w, name, material, pos, def, body))
+  const e = proposeEntity(w, name, material, pos, def, body)
+  checkTemperature(material, e.kind, e.Temperature, def ?? w.rules?.materials[material] ?? defaults[material])
+  return insertEntity(w, e)
 }
 export function entity(w: World, id: string): Entity {
   if (!Object.hasOwn(w.entities, id))

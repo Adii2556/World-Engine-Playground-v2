@@ -68,7 +68,7 @@ export const spells: Spell[] = [
     source: `# Thermal exchange
 # Create a sample and raise its temperature.
 
-sample = Create(Water, Quantity=20)
+sample = Create(Water, Quantity=1)
 
 Modify(sample.Temperature, 100)
 

@@ -16,7 +16,8 @@ import {
 } from '../world/model'
 import { writable } from '../language/catalog'
 import { defaultBody, massFromQuantity, measure, resolveBody } from '../world/geometry'
-import { materializationWork, type PhysicalWork } from './costs'
+import type { PhysicalWork } from './costs'
+import { physicalChange } from './thermal'
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
@@ -25,6 +26,7 @@ export type Action = {
   resistance?: number
   complexity?: number
   workJ?: PhysicalWork
+  heatRemovedJ?: number
   transfer?: { sent: number; delivered: number; recipient: Entity }
   target?: string
 }
@@ -121,11 +123,7 @@ export function prepare(
     const mat = bp?.Material ?? a.Source.name,
       def = Object.hasOwn(ctx.materials, mat) ? ctx.materials[mat] : (bp ? ctx.materials.Ground : undefined)
     if (!def) throw Error('Unknown material definition.')
-    const temp = finite(
-      a.Temperature ?? bp?.Temperature ?? def.Temperature,
-      'Temperature',
-      -273.15,
-    )
+    const temp = a.Temperature ?? bp?.Temperature ?? def.Temperature
     const pos =
       a.Position?.v ?? point(self.Position, [1, 1, 0], (x, y) => finite(x + y, 'Position'))
     if (
@@ -174,7 +172,7 @@ export function prepare(
     })
     return {
       quantity: proposed.Mass,
-      workJ: materializationWork(proposed.kind, 0, proposed.Mass, ctx.materials[mat]),
+      ...physicalChange(undefined, proposed, ctx.materials, bp?.Temperature ?? def.Temperature),
       complexity: Object.keys(a).length,
       apply: () => ref(insertEntity(w, proposed).Identity),
     }
@@ -204,7 +202,7 @@ export function prepare(
     return {
       target: e.Identity,
       quantity: e.kind === 'matter' ? Math.max(0, body.Mass - e.Mass) : e.Mass,
-      workJ: materializationWork(e.kind, e.Mass, body.Mass, ctx.materials[e.Material]),
+      ...physicalChange(e, { ...e, ...body }, ctx.materials),
       magnitude: key === 'Geometry' ? 1 : key === 'Density'
         ? Math.abs(body.Density - e.Density) : Math.abs(body.Mass - e.Mass),
       resistance: transform ? undefined : e.Resistance,
@@ -220,6 +218,7 @@ export function prepare(
       key = p.field as keyof Entity
     if (!writable.has(key)) throw Error('Read-only property ' + key + '.')
     const v = a.Value?.tag === 'vector' ? a.Value.v : a.Value
+    const thermal = key === 'Temperature' ? physicalChange(e, { ...e, Temperature: v }, ctx.materials) : undefined
     if (key === 'Direction' && Math.hypot(...v) === 0)
       throw Error('Direction requires a nonzero vector.')
     if (typeof v === 'number')
@@ -237,6 +236,7 @@ export function prepare(
       )
     return {
       target: e.Identity,
+      ...thermal,
       quantity: e.Mass,
       resistance: e.Resistance,
       magnitude:

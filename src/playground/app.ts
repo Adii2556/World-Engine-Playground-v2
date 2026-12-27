@@ -8,6 +8,7 @@ import { defaultSettings, type Settings } from '../engine/costs'
 import { add, available, knowsMaterial, type World, type Entity } from '../world/model'
 import { advance } from '../world/simulation'
 import { resolveBody } from '../world/geometry'
+import { checkTemperature } from '../world/materials'
 import {
   scenario,
   scenarioNames,
@@ -401,6 +402,7 @@ function renderInspector() {
         (vm ? '<details id="energy-detail"><summary>Consumption breakdown</summary>' +
           kv('Focused cast', '#' + casts.find(c => c.machine === vm)?.id + ' · ' + vm.executor) +
           kv('Physical work', format(vm.consumption.physicalJ) + ' J') +
+          (vm.consumption.heatRemovedJ > 0 ? kv('Heat released to surroundings', format(vm.consumption.heatRemovedJ) + ' J') : '') +
           Object.entries(vm.consumption.components).map(([k,v]) => kv(k, format(v) + ' ME')).join('') +
           kv('Principal sent', format(vm.consumption.sent) + ' ME') +
           kv('Delivered', format(vm.consumption.received) + ' ME') +
@@ -585,6 +587,7 @@ function estimate() {
     {
       classification: classify(program!, preview, settings.classification, settings.tiers),
       physicalJ: preview.consumption.physicalJ,
+      heatRemovedJ: preview.consumption.heatRemovedJ,
       operations: preview.logs
         .filter((e) => e.details)
         .map((e) => ({ operation: e.text, ...e.details })),
@@ -918,6 +921,7 @@ function editEntity() {
       return
     }
     try {
+      checkTemperature(copy.Material, copy.kind, copy.Temperature, settings.materials[copy.Material])
       Object.assign(copy, resolveBody(e.kind, e, { Mass: copy.Mass }))
     } catch (error) {
       el('edit-error').textContent = (error as Error).message

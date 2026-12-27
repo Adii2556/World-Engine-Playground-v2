@@ -6,7 +6,7 @@
 
 1. Open **Thermal exchange** in the default Elemental laboratory. Click **Compile**. Compilation reports the source span of an error or produces executable instructions.
 2. Click **Estimate spell cost** in the toolbar for a bounded rehearsal on a copy of the world. Expand its console details for the operation breakdown and complexity profile.
-3. Click **Run**. The console prints `100`, the entity count increases from four to five, and the magician pays for the successful operations. Select the new Water entity in the inspector to see its mass of 2 kg and temperature of 100 °C.
+3. Click **Run**. The console prints `100` and the entity count increases from four to five. Select the new Water entity to see its mass of 0.1 kg and temperature of 100 °C. The Modify log shows 33,600 J for heating and 226,000 J for vaporization.
 4. Click **Variables** for the spell’s bindings or **Timeline** for individual instructions. **Step** advances one interpreter instruction. **Pause** suspends the interpreter and clock. **Stop** and **Withdraw** request voluntary termination. A bound executor can refuse. **Unbind** casts a separate, paid operation.
 5. Open **Fire impulse**, run it, and use **Step clock** or **Play clock** below the viewport to advance the simulated world. Drag to pan, scroll to zoom and click an entity to select it. The temperature button toggles labels. **Fit world** recentres the projection.
 6. **Reset** restores the scenario’s starting snapshot. **Save** stores the world, reset snapshot, open spells, saved scenarios, font size and experimental settings in this browser profile.

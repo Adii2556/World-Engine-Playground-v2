@@ -17,7 +17,7 @@ it('preserves completed effects and the reserve after exhaustion', () => {
   const { w, a } = setup()
   a.Energy!.Current = 8
   const vm = new Machine(
-    compile('W=Create(Water)\nModify(W.Temperature,9000)'),
+    compile('W=Create(Water)\nModify(W.Temperature,90)'),
     w,
   ).run()
   expect(vm.result.Status).toBe('Partial')

@@ -22,52 +22,83 @@ export type Material = {
   ReconstructionJPerKg?: number
   TemporaryStrengthFactor?: number
   PhenomenonJPerM2?: number
+  PhenomenonTemperatureExponent?: number
+  CoolingWorkRatio?: number
+  MinTemperatureC?: number
+  MaxTemperatureC?: number
 }
 
 // Experimental starting values. Object-specific calibration belongs to M6.
 export const DEFAULT_MATERIALIZATION_J_PER_KG = 5_000
+export const thermalDefaults = {
+  CoolingWorkRatio: 0.25, PhenomenonJPerM2: 5_000, PhenomenonTemperatureExponent: 2,
+}
 const matter = {
   kind: 'matter',
   MaterializationJPerKg: DEFAULT_MATERIALIZATION_J_PER_KG,
   StabilizationWPerKg: 5,
   ReconstructionJPerKg: 1_000,
   TemporaryStrengthFactor: 0.775,
+  CoolingWorkRatio: thermalDefaults.CoolingWorkRatio,
 }
 
 export const defaults: Record<string, Material> = {
   Water: {
     ...matter, Temperature: 20, Density: 1000, Mass: 1, shape: 'Sphere', State: 'liquid',
     SpecificHeatJPerKgK: 4200, MeltingPointC: 0, BoilingPointC: 100,
+    MinTemperatureC: -100, MaxTemperatureC: 400,
     FusionJPerKg: 334_000, VaporizationJPerKg: 2_260_000, ConductivityWPerMK: 0.6,
   },
   Fire: {
     kind: 'phenomenon', Temperature: 600, Density: 0.3, Mass: 0.1, shape: 'Cone',
-    PhenomenonJPerM2: 5_000,
+    PhenomenonJPerM2: thermalDefaults.PhenomenonJPerM2,
+    PhenomenonTemperatureExponent: thermalDefaults.PhenomenonTemperatureExponent,
+    MinTemperatureC: 200, MaxTemperatureC: 2500,
   },
   Ground: {
     ...matter, Temperature: 18, Density: 2200, Mass: 2, shape: 'Cube', State: 'solid',
-    SpecificHeatJPerKgK: 800,
+    SpecificHeatJPerKgK: 800, MinTemperatureC: -100, MaxTemperatureC: 300,
   },
   Air: {
     ...matter, Temperature: 20, Density: 1.225, Mass: 0.2, shape: 'Sphere', State: 'gas',
     SpecificHeatJPerKgK: 1000, ConductivityWPerMK: 0.026,
+    MinTemperatureC: -100, MaxTemperatureC: 500,
   },
   Energy: { kind: 'energy', Temperature: 20, Density: 0, Mass: 0, shape: 'Sphere' },
   Basalt: {
     ...matter, Temperature: 18, Density: 2900, Mass: 3, shape: 'Cube', State: 'solid',
     SpecificHeatJPerKgK: 840, CompressiveStrengthPa: 150e6,
+    MinTemperatureC: -100, MaxTemperatureC: 800,
   },
   Wood: {
     ...matter, Temperature: 20, Density: 600, Mass: 1, shape: 'Cube', State: 'solid',
     SpecificHeatJPerKgK: 1700, ConductivityWPerMK: 0.12,
+    MinTemperatureC: -50, MaxTemperatureC: 150,
     TensileStrengthPa: 60e6, CompressiveStrengthPa: 35e6, ElasticModulusPa: 10e9,
   },
   Iron: {
     ...matter, Temperature: 20, Density: 7870, Mass: 1, shape: 'Cube', State: 'solid',
     SpecificHeatJPerKgK: 450, MeltingPointC: 1538, BoilingPointC: 2860,
+    MinTemperatureC: -100, MaxTemperatureC: 3200,
     FusionJPerKg: 250_000, VaporizationJPerKg: 6_100_000, ConductivityWPerMK: 80,
     TensileStrengthPa: 200e6, ElasticModulusPa: 200e9,
   },
+}
+
+// Simulation bounds. Legacy rules inherit the shipped range for a matching material.
+function temperatureRange(name: string, kind: string, material?: Material) {
+  const preset = Object.hasOwn(defaults, name) && defaults[name].kind === kind ? defaults[name] : undefined
+  const min = material?.MinTemperatureC ?? preset?.MinTemperatureC ?? -100
+  const max = material?.MaxTemperatureC ?? preset?.MaxTemperatureC ?? 400
+  finite(min, name + ' minimum temperature', -273.15, 4000)
+  finite(max, name + ' maximum temperature', min, 4000)
+  return { min, max }
+}
+
+export function checkTemperature(name: string, kind: string, temperature: number, material?: Material) {
+  const { min, max } = temperatureRange(name, kind, material)
+  if (!Number.isFinite(temperature) || temperature < min || temperature > max)
+    throw Error('Unsupported physical state for ' + name + '. Temperature must be within ' + min + ' to ' + max + ' °C.')
 }
 
 function validateMaterial(name: string, m: Material) {
@@ -77,6 +108,10 @@ function validateMaterial(name: string, m: Material) {
   finite(m.Mass, name + ' Mass', 0)
   finite(m.Density, name + ' Density', 0)
   finite(m.Temperature, name + ' Temperature', -273.15)
+  temperatureRange(name, m.kind, m)
+  if (m.CoolingWorkRatio !== undefined) finite(m.CoolingWorkRatio, name + ' cooling work ratio', Number.MIN_VALUE)
+  if (m.PhenomenonTemperatureExponent !== undefined && !(Number.isFinite(m.PhenomenonTemperatureExponent) && m.PhenomenonTemperatureExponent > 1))
+    throw Error(name + ' phenomenon temperature exponent must be finite and greater than one.')
   if (!['matter', 'phenomenon', 'energy'].includes(m.kind) || !['Sphere', 'Cube', 'Cone'].includes(m.shape))
     throw Error('Invalid material category or default shape for ' + name + '.')
   if (m.State !== undefined && !['solid', 'liquid', 'gas'].includes(m.State))

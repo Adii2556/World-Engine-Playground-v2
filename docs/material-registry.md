@@ -23,7 +23,25 @@ The keys in `src/world/materials.ts` identify the records. Laboratory settings e
 | Temporary strength factor | Dimensionless ordinary-matter default of 0.775. The permitted range is 0.75–0.80. |
 | Phenomenon energy per area | Fire has a provisional reference value of 5,000 J/m². Its existing 0.1 kg default provides a separate mass for motion. |
 
-The supplied values are simulation approximations. Ground represents a mixed material, so its record omits a melting point. Energy has its own category. New ordinary matter draws on the materialization coefficient. Custom matter without this coefficient uses the shared 5,000 J/kg default. Thermal, motion and structural calculations will use their respective properties in later milestones.
+The supplied values are simulation approximations. Ground represents a mixed material, so its record omits a melting point. Energy has its own category. New ordinary matter draws on the materialization coefficient. Custom matter without this coefficient uses the shared 5,000 J/kg default.
+
+## Thermal settings
+
+The inclusive `MinTemperatureC` and `MaxTemperatureC` bounds define the range supported by each simulation profile. They are configurable modeling limits. Older settings that omit them inherit the matching shipped material's range. Other profiles default to −100…400 °C. The engine accepts configured bounds within −273.15…4,000 °C.
+
+| Material | Default range (°C) |
+|---|---:|
+| Water | −100…400 |
+| Air | −100…500 |
+| Ground | −100…300 |
+| Basalt | −100…800 |
+| Wood | −50…150 |
+| Iron | −100…3,200 |
+| Fire | 200…2,500 |
+
+Ordinary matter uses its configured specific heat across that range. A temperature change of positive mass requires a positive specific heat. Crossing a configured transition also requires the corresponding latent heat. `CoolingWorkRatio` sets the work spent per joule extracted, with a default of 0.25. The surroundings act as a heat sink. The current model uses fixed transition temperatures and complete transitions, with no pressure dependence or mixed-phase fractions.
+
+Fire uses `PhenomenonJPerM2` at a reference temperature of 873.15 K and a configurable `PhenomenonTemperatureExponent` greater than one. The defaults are 5,000 J/m² and 2. A 0.2 m radius sphere at 600 °C therefore costs about 2,513 J (0.503 ME at full efficiency) in physical work, plus casting overhead. This calibration is provisional. Biological and energy-storage entities have no thermal transition model.
 
 ## Physical energy conversion
 

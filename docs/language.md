@@ -91,6 +91,14 @@ Mass and Quantity are alternative inputs, as are Geometry, Radius and Diameter. 
 
 `Plane(length,width)` has one face with area length × width, zero volume and zero ordinary mass. Use a Cuboid with positive height for a material sheet with mass. Giving a plane positive ordinary mass fails. Setting a solid to zero mass at positive density collapses all its dimensions to zero. Giving it mass again grows the same shape from unit proportions. Geometry constructors require positive dimensions.
 
+### Heating, cooling and fire
+
+Creating Water at a requested temperature conditions it from the material's default of 20 °C. Creating the same mass at 20 °C and then setting its temperature requires the same physical work. Crossing a configured melting or boiling point also pays for the phase change. At the boundary itself the warmer phase applies. Blueprint copies and additional mass in a hot or cold object incur the corresponding conditioning cost.
+
+Cooling releases heat to the surroundings. The default cooling model spends 0.25 J of physical work per joule removed. The operation log reports the removed heat separately from the executor's fee. A 10 g Water sample taken from 20 °C to −10 °C releases 4,600 J, including freezing, and requires 1,150 J of cooling work.
+
+Fire creation scales with surface area and absolute temperature. At the default 600 °C, doubling the radius of a sphere quadruples the phenomenon component. Reducing its area or intensity dissipates stored energy. The supported ranges and advanced settings are in the [material registry](material-registry.md#thermal-settings).
+
 ## Open research questions
 Final prices, training curves, time per recovery cycle, practical precision, binding authority, handoff authorization, global time reversal and causal paradoxes remain open. The simulator models local state and permits logical errors. Host execution limits bound browser work.
 

@@ -13,15 +13,15 @@ it('creates, detects, scans, copies, observes, modifies and destroys using actua
   const w = lab(),
     vm = new Machine(
       compile(
-        'W=Create(Water,Quantity=20)\nModify(W.Temperature,100)\nT=Observe(W.Temperature)\nB=Observe.Scan(Observe.Detect(Name="Water").First)\nC=Create(B)\nDestroy(W)',
+        'W=Create(Water,Quantity=20)\nModify(W.Temperature,30)\nT=Observe(W.Temperature)\nB=Observe.Scan(Observe.Detect(Name="Water").First)\nC=Create(B)\nDestroy(W)',
       ),
       w,
     ).run()
   expect(vm.state).toBe('finished')
-  expect(vm.variables.get('T')).toBe(100)
+  expect(vm.variables.get('T')).toBe(30)
   expect(Object.values(w.entities).at(-1)).toMatchObject({
     Mass: 2,
-    Temperature: 100,
+    Temperature: 30,
     Material: 'Water',
   })
   expect(Object.keys(w.entities)).toHaveLength(2)
