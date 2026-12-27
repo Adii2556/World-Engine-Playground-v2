@@ -8,6 +8,7 @@ import { defaultSettings, type Settings } from '../engine/costs'
 import { add, available, knowsMaterial, type World, type Entity } from '../world/model'
 import { advance } from '../world/simulation'
 import { resolveBody } from '../world/geometry'
+import { resizeProvenance } from '../world/provenance'
 import { checkTemperature } from '../world/materials'
 import {
   scenario,
@@ -297,6 +298,9 @@ function renderInspector() {
   const rows =
     kv('Identity', e.Identity) +
     kv('Material', e.Material) +
+    (e.provenance ? kv('Material origin', e.provenance.origin) : '') +
+    (e.provenance?.origin === 'temporary' ? kv('Responsible supplier', e.provenance.supplier) : '') +
+    (e.provenance?.additions ?? []).map(share => kv('Temporary addition', format(share.massKg) + ' kg · ' + share.supplier)).join('') +
     kv('Position', e.Position.map(format).join(', ') + ' m') +
     kv('Temperature', format(e.Temperature) + ' °C') +
     kv('Mass', format(e.Mass) + ' kg') +
@@ -925,6 +929,7 @@ function editEntity() {
     try {
       checkTemperature(copy.Material, copy.kind, copy.Temperature, settings.materials[copy.Material])
       Object.assign(copy, resolveBody(e.kind, e, { Mass: copy.Mass }))
+      copy.provenance = resizeProvenance(e, copy.Mass)
     } catch (error) {
       el('edit-error').textContent = (error as Error).message
       return

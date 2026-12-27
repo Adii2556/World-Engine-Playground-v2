@@ -19,11 +19,31 @@ The keys in `src/world/materials.ts` identify the records. Laboratory settings e
 | State, specific heat, conductivity | Reference phase and representative thermal properties at ordinary conditions. Specific heat uses J/(kg·K) and conductivity uses W/(m·K). |
 | Melting and boiling points, fusion and vaporization energies | Reference transitions for Water and Iron at approximately atmospheric pressure. Points use °C and latent heats use J/kg. |
 | Tensile strength, compressive strength, elastic modulus | Representative solid properties in Pa. The Wood record approximates loading along the grain. Species, grade, moisture and orientation can change these values considerably. |
-| Materialization, stabilization, reconstruction | Experimental matter defaults are 5,000 J/kg, 5 W/kg and 1,000 J/kg respectively. These starting values await object-specific calibration in Milestone 6. |
+| Materialization, stabilization, reconstruction | The general defaults are 5,000 J/kg, 5 W/kg and 1,000 J/kg. Wood and Iron have calibrated materialization coefficients. Automatic stabilization is scheduled for Milestone 7. |
 | Temporary strength factor | Dimensionless ordinary-matter default of 0.775. The permitted range is 0.75–0.80. |
 | Phenomenon energy per area | Fire has a provisional reference value of 5,000 J/m². Its existing 0.1 kg default provides a separate mass for motion. |
 
 The supplied values are simulation approximations. Ground represents a mixed material, so its record omits a melting point. Energy has its own category. New ordinary matter draws on the materialization coefficient. Custom matter without this coefficient uses the shared 5,000 J/kg default.
+
+## Reference swords
+
+The reference objects use solid, volume-equivalent cuboids for game pricing. The dimensions define the simulated volume, and the registry density determines mass.
+
+| Reference | Cuboid L × W × H (m) | Density (kg/m³) | Mass (kg) | Initial materialization | Materialization coefficient (J/kg) |
+|---|---|---:|---:|---:|---:|
+| Wooden sword | 1 × 0.04 × 0.020 | 600 | 0.480 | 50,000 J / 10 ME | 50,000 / 0.480 ≈ 104,167 |
+| Iron sword | 1 × 0.04 × 0.005 | 7,870 | 1.574 | 300,000 J / 60 ME | 300,000 / 1.574 ≈ 190,597 |
+
+The registry derives each coefficient from the unrounded reference mass. Every kilogram of that material uses the same rate, including newly added mass. A half-volume cuboid at the same density takes half the materialization work. Custom densities change the mass at fixed dimensions, and the advanced material settings can override either coefficient.
+
+For a discovered material, run one of these casts in the laboratory.
+
+```text
+Create(Observe.Material("Wood"),Geometry=Cuboid(1,0.04,0.020))
+Create(Observe.Material("Iron"),Geometry=Cuboid(1,0.04,0.005))
+```
+
+At rest, at the registry temperature and full executor efficiency, the initial materialization components are 10 ME and 60 ME. The default two-argument `Create` adds 1.60 ME of casting overhead. Its receipts therefore show 11.60 ME and 61.60 ME respectively. Material lookup has its own receipt. The estimate and live cast use the same coefficients.
 
 ## Thermal settings
 
@@ -49,6 +69,6 @@ Fire uses `PhenomenonJPerM2` at a reference temperature of 873.15 K and a config
 
 ## Version 2 settings
 
-Loading settings without `materialRegistryVersion` upgrades the registry to revision 1. For a shipped name with the same category, missing metadata comes from the preset and saved values take precedence, including zero. A custom name or changed category keeps its own definition. Missing Wood and Iron records receive fresh defaults. Migration preserves the discovery list and custom pricing.
+Loading settings without `materialRegistryVersion` upgrades the registry to revision 2. For a shipped name with the same category, missing metadata comes from the preset and saved values take precedence, including zero. A custom name or changed category keeps its own definition. Missing Wood and Iron records receive fresh defaults.
 
-The five language constants remain required. Revision 1 settings preserve intentional omissions of optional records or properties when reloaded. Entity dimensions have their own migration rule described in the [architecture guide](architecture.md).
+Revision 1 Wood and Iron records with the former default of exactly 5,000 J/kg receive the new calibration. Revision 1 stored no flag distinguishing a deliberately entered 5,000 from that default. Other saved coefficients, explicit zeroes, absent optional fields and deleted materials are preserved. Revision 2 accepts 5,000 J/kg as an explicit override on subsequent loads. The five language constants remain required. Entity dimensions and matter provenance have their own migration rules in the [architecture guide](architecture.md).

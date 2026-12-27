@@ -1,6 +1,7 @@
 import { defaultBody, derived, resolveBody, type Body } from './geometry'
 import { checkTemperature, defaults, type Material } from './materials'
 import { finite } from './units'
+import type { MatterProvenance } from './provenance'
 export { defaults, type Material } from './materials'
 export { finite } from './units'
 import { directions, materials } from '../language/catalog'
@@ -39,6 +40,7 @@ export type Entity = {
   Pressure: number
   Resistance: number
   Energy?: Pool
+  provenance?: MatterProvenance
   bound: boolean
   scale: number
   isolated: boolean
@@ -46,6 +48,7 @@ export type Entity = {
 export type World = {
   version: 2
   geometryVersion?: 1
+  provenanceVersion?: 1
   discoveries?: string[]
   blueprints?: Record<string, ReturnType<typeof physical>>
   rules?: import('../engine/costs').Settings
@@ -83,6 +86,7 @@ export function newWorld(name: string): World {
   return {
     version: 2,
     geometryVersion: 1,
+    provenanceVersion: 1,
     name,
     time: 0,
     next: 1,
@@ -115,6 +119,7 @@ export function proposeEntity(
     Name: name,
     Material: material,
     kind: def.kind,
+    provenance: def.kind === 'matter' ? { origin: 'world' } : undefined,
     Position: [...pos],
     Direction: [0, 1, 0],
     Velocity: [0, 0, 0],

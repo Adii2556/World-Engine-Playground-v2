@@ -1,0 +1,67 @@
+import type { Entity, World } from './model'
+import { finite } from './units'
+
+type Origin = { origin: 'world' | 'legacy' } | { origin: 'temporary'; supplier: string }
+type Addition = { supplier: string; massKg: number }
+// The base origin owns the mass left after all additions are accounted for.
+export type MatterProvenance = Origin & { additions?: Addition[] }
+
+export function resizeProvenance(e: Entity, newMass: number, payer?: string): MatterProvenance | undefined {
+  if (e.kind !== 'matter') return
+  const source: MatterProvenance = e.provenance ?? { origin: 'legacy' }
+  const change = newMass - e.Mass
+  if (change === 0) return source
+  const { additions = [], ...base } = source
+  if (change > 0) {
+    // Sandbox growth uses the base origin. A spell's new kilograms belong to its payer.
+    if (!payer || (base.origin === 'temporary' && base.supplier === payer)) return source
+    const shares = additions.map(share => ({ ...share }))
+    const existing = shares.find(share => share.supplier === payer)
+    if (existing) existing.massKg = finite(existing.massKg + change, 'Supplied mass', 0)
+    else shares.push({ supplier: payer, massKg: change })
+    return { ...base, additions: shares }
+  }
+  // Shrinking consumes additions in reverse supplier insertion order, then base mass.
+  let remaining = -change
+  const shares: Addition[] = []
+  for (let i = additions.length - 1; i >= 0 && newMass > 0; i--) {
+    const share = additions[i]
+    const removed = Math.min(remaining, share.massKg)
+    remaining -= removed
+    if (share.massKg > removed) shares.push({ ...share, massKg: share.massKg - removed })
+  }
+  return shares.length ? { ...base, additions: shares.reverse() } : base
+}
+
+export function validateProvenance(w: World, e: Entity, mass: number): MatterProvenance | undefined {
+  const source = e.provenance
+  if (e.kind !== 'matter') {
+    if (source !== undefined) throw Error('Only ordinary matter has material provenance.')
+    return
+  }
+  if (source === undefined && w.provenanceVersion === undefined) return { origin: 'legacy' }
+  if (!source || !['world', 'legacy', 'temporary'].includes(source.origin))
+    throw Error('Invalid material origin.')
+  const suppliers = new Set<string>()
+  function checkSupplier(id: string) {
+    const n = typeof id === 'string' ? Number(id.slice(4)) : NaN
+    if (!Number.isSafeInteger(n) || !/^ENT-\d+$/.test(id) || n >= w.next ||
+        suppliers.has(id) || (Object.hasOwn(w.entities, id) && !w.entities[id].Energy))
+      throw Error('Invalid material supplier.')
+    suppliers.add(id)
+  }
+  if (source.origin === 'temporary') {
+    checkSupplier(source.supplier)
+    if (source.supplier === e.Identity) throw Error('An entity cannot have created itself.')
+  } else if ('supplier' in source) throw Error('Only temporary matter takes a supplier.')
+  if (source.additions !== undefined) {
+    if (!Array.isArray(source.additions)) throw Error('Invalid temporary mass additions.')
+    let added = 0
+    for (const share of source.additions) {
+      checkSupplier(share.supplier)
+      added += finite(share.massKg, 'Temporary mass addition', Number.MIN_VALUE)
+    }
+    if (!Number.isFinite(added) || added - mass > mass * 1e-12) throw Error('Temporary mass additions exceed entity mass.')
+  }
+  return source
+}

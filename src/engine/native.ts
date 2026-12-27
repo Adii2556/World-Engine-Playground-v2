@@ -20,6 +20,7 @@ import type { PhysicalWork } from './costs'
 import { physicalChange } from './physical'
 import { checkSpellAcceleration, motionChange } from './motion'
 import { thermalChange } from './thermal'
+import { resizeProvenance } from '../world/provenance'
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
@@ -127,6 +128,8 @@ export function prepare(
     const mat = bp?.Material ?? a.Source.name,
       def = Object.hasOwn(ctx.materials, mat) ? ctx.materials[mat] : (bp ? ctx.materials.Ground : undefined)
     if (!def) throw Error('Unknown material definition.')
+    if (bp && Object.hasOwn(ctx.materials, mat) && def.kind === 'matter' && bp.kind !== 'matter')
+      throw Error('Blueprint category conflicts with the ordinary matter definition for ' + mat + '.')
     const temp = a.Temperature ?? bp?.Temperature ?? def.Temperature
     const pos =
       a.Position?.v ?? point(self.Position, [1, 1, 0], (x, y) => finite(x + y, 'Position'))
@@ -162,7 +165,8 @@ export function prepare(
     for (const p of ['Duration', 'Precision'])
       if (a[p] !== undefined) finite(a[p], p, 0)
     const proposed = proposeEntity(w, a.Name ?? bp?.Name ?? mat, mat, pos, material, body)
-    if (bp) Object.assign(proposed, structuredClone(bp))
+    if (bp) Object.assign(proposed, physical(bp))
+    if (proposed.kind === 'matter') proposed.provenance = { origin: 'temporary', supplier: self.Identity }
     Object.assign(proposed, {
       Name: a.Name ?? bp?.Name ?? mat,
       Temperature: temp,
@@ -203,6 +207,7 @@ export function prepare(
     const value = transform ? a.Geometry : a.Value
     const changes = key === 'Quantity' ? { Mass: massFromQuantity(value) } : { [key]: value }
     const body = resolveBody(e.kind, e, changes)
+    const provenance = resizeProvenance(e, body.Mass, self.Identity)
     return {
       target: e.Identity,
       quantity: e.kind === 'matter' ? Math.max(0, body.Mass - e.Mass) : e.Mass,
@@ -211,7 +216,7 @@ export function prepare(
         ? Math.abs(body.Density - e.Density) : Math.abs(body.Mass - e.Mass),
       resistance: transform ? undefined : e.Resistance,
       apply: () => {
-        Object.assign(e, body)
+        Object.assign(e, body, { provenance })
         return transform ? ref(e.Identity) : a.Value
       },
     }

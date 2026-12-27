@@ -35,7 +35,7 @@ export const basePolicy: Policy = {
 }
 export const defaultSettings = {
   cost: basePolicy,
-  materialRegistryVersion: 1,
+  materialRegistryVersion: 2,
   materials: structuredClone(defaults),
   tiers: { intermediate: 20, advanced: 50 },
   recoveryPeriod: 60,

@@ -2,6 +2,27 @@ import { expect, test } from '@playwright/test'
 
 const url = new URL('../../dist/index.html', import.meta.url).href
 
+test('retains the supplier of a calibrated Wood creation after saving and reloading', async ({ page }) => {
+  await page.goto(url)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Sandbox property editing').click()
+  await button('Add sandbox entity').click()
+  await page.getByLabel('Material', { exact: true }).selectOption('Wood')
+  await page.getByLabel('Entity name').fill('Timber')
+  await button('Add entity').click()
+  await page.getByLabel('Spell source').fill('Observe.Identify(Observe.Detect(Name="Timber").First)\nCreate(Observe.Material("Wood"),Geometry=Cuboid(1,0.04,0.02))')
+  await button('Run').click()
+  await expect(page.locator('#runtime-state')).toHaveText('Completed')
+  const create = JSON.parse((await page.locator('.log.operation pre').last().textContent())!)
+  expect(create.supplyME).toBeCloseTo(10, 10)
+  expect(create.actual).toBeCloseTo(11.6, 10)
+  await button('Save').click()
+  await page.reload()
+  await page.getByLabel('Selected entity').selectOption({ label: 'Wood' })
+  await expect(page.locator('#inspector .kv').filter({ hasText: 'Material origin' })).toContainText('temporary')
+  await expect(page.locator('#inspector .kv').filter({ hasText: 'Responsible supplier' })).toContainText('ENT-001')
+})
+
 test('reloads legacy registry settings for the workspace, reset baseline and scenario library', async ({ page }) => {
   await page.goto(url)
   const save = page.getByRole('button', { name: 'Save', exact: true })
@@ -25,7 +46,7 @@ test('reloads legacy registry settings for the workspace, reset baseline and sce
   const data = await page.evaluate(() => JSON.parse(localStorage.getItem('world-engine.workspace.v2')!))
   expect(data.scenarios[0].name).toBe('Legacy clay sample')
   for (const rules of [data.settings, data.world.rules, data.baseline.rules, data.scenarios[0].rules]) {
-    expect(rules.materialRegistryVersion).toBe(1)
+    expect(rules.materialRegistryVersion).toBe(2)
     expect(rules.materials.Water).toMatchObject({ Mass: 7, Density: 990, Temperature: 25, State: 'liquid' })
     expect(rules.materials.Clay.Mass).toBe(4)
     expect(rules.materials.Iron.State).toBe('solid')

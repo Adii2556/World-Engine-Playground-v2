@@ -1,5 +1,7 @@
 import { materials as builtInMaterials } from '../language/catalog'
-import { finite } from './units'
+import { finite, meToJoules } from './units'
+import { measure } from './geometry'
+import type { Geometry } from './model'
 
 export type Material = {
   kind: string
@@ -28,8 +30,18 @@ export type Material = {
   MaxTemperatureC?: number
 }
 
-// Experimental starting values. Object-specific calibration belongs to M6.
 export const DEFAULT_MATERIALIZATION_J_PER_KG = 5_000
+
+// Volume-equivalent cuboids for the playground's reference objects.
+function referenceSword(density: number, height: number, initialME: number) {
+  const geometry: Geometry = { tag: 'geometry', shape: 'Cuboid', dims: { Length: 1, Width: 0.04, Height: height } }
+  const massKg = density * measure(geometry).Volume
+  return { geometry, density, massKg, initialME, materializationJPerKg: meToJoules(initialME) / massKg }
+}
+export const referenceSwords = {
+  Wood: referenceSword(600, 0.020, 10),
+  Iron: referenceSword(7870, 0.005, 60),
+}
 export const thermalDefaults = {
   CoolingWorkRatio: 0.25, PhenomenonJPerM2: 5_000, PhenomenonTemperatureExponent: 2,
 }
@@ -71,13 +83,15 @@ export const defaults: Record<string, Material> = {
     MinTemperatureC: -100, MaxTemperatureC: 800,
   },
   Wood: {
-    ...matter, Temperature: 20, Density: 600, Mass: 1, shape: 'Cube', State: 'solid',
+    ...matter, Temperature: 20, Density: referenceSwords.Wood.density, Mass: 1, shape: 'Cube', State: 'solid',
+    MaterializationJPerKg: referenceSwords.Wood.materializationJPerKg,
     SpecificHeatJPerKgK: 1700, ConductivityWPerMK: 0.12,
     MinTemperatureC: -50, MaxTemperatureC: 150,
     TensileStrengthPa: 60e6, CompressiveStrengthPa: 35e6, ElasticModulusPa: 10e9,
   },
   Iron: {
-    ...matter, Temperature: 20, Density: 7870, Mass: 1, shape: 'Cube', State: 'solid',
+    ...matter, Temperature: 20, Density: referenceSwords.Iron.density, Mass: 1, shape: 'Cube', State: 'solid',
+    MaterializationJPerKg: referenceSwords.Iron.materializationJPerKg,
     SpecificHeatJPerKgK: 450, MeltingPointC: 1538, BoilingPointC: 2860,
     MinTemperatureC: -100, MaxTemperatureC: 3200,
     FusionJPerKg: 250_000, VaporizationJPerKg: 6_100_000, ConductivityWPerMK: 80,
@@ -133,7 +147,7 @@ function validateMaterial(name: string, m: Material) {
 }
 
 export function validateMaterials(registry: Record<string, Material>, version: number | undefined) {
-  if (version !== undefined && version !== 1) throw Error('Unsupported material registry version.')
+  if (version !== undefined && version !== 1 && version !== 2) throw Error('Unsupported material registry version.')
   if (!registry || typeof registry !== 'object' || Array.isArray(registry)) throw Error('Invalid material registry.')
   for (const name of builtInMaterials) {
     if (!Object.hasOwn(registry, name)) throw Error('Missing built-in material ' + name + '.')
@@ -144,6 +158,10 @@ export function validateMaterials(registry: Record<string, Material>, version: n
     if (version === undefined && Object.hasOwn(defaults, name) && defaults[name].kind === saved.kind) {
       result[name] = { ...defaults[name], ...saved }
       validateMaterial(name, result[name])
+    }
+    if (version === 1 && (name === 'Wood' || name === 'Iron') && saved.kind === 'matter' &&
+        saved.MaterializationJPerKg === DEFAULT_MATERIALIZATION_J_PER_KG) {
+      result[name] = { ...saved, MaterializationJPerKg: referenceSwords[name].materializationJPerKg }
     }
   }
   if (version === undefined) {

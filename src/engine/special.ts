@@ -1,6 +1,7 @@
 import { entity, finite, ref, physical } from '../world/model'
 import type { Extension } from './native'
 import { physicalChange } from './physical'
+import { resizeProvenance } from '../world/provenance'
 export const special: Extension = (name, a, ctx) => {
   const w = ctx.world
   if (!['Spatial', 'Temporal'].includes(name.split('.')[0])) return
@@ -28,12 +29,13 @@ export const special: Extension = (name, a, ctx) => {
   if (name === 'Temporal.Reverse') {
     const e = entity(w, a.State.id)
     const restored = structuredClone(a.State.data)
+    const provenance = resizeProvenance(e, restored.Mass, ctx.self.Identity)
     return {
       target: e.Identity,
       quantity: e.kind === 'matter' ? Math.max(0, restored.Mass - e.Mass) : 0,
       ...physicalChange(e, restored, ctx.materials),
       apply: () => {
-        Object.assign(e, restored)
+        Object.assign(e, restored, { provenance })
         return ref(e.Identity)
       },
     }

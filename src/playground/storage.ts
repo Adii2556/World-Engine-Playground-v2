@@ -5,6 +5,7 @@ import {
 } from '../engine/costs'
 import { finite, newWorld, add, physical, type Entity, type World } from '../world/model'
 import { restoreBody, type Body } from '../world/geometry'
+import { validateProvenance, type MatterProvenance } from '../world/provenance'
 import { scenario, scenarioNames, type Spell } from '../scenarios/library'
 import { dialog, el, esc, ic } from './ui'
 type Tab = { id: string; name: string; source: string }
@@ -34,6 +35,8 @@ export function validateWorld(w: World) {
   if (w.geometryVersion !== undefined && w.geometryVersion !== 1)
     throw Error('Unsupported world geometry version.')
   const legacy = w.geometryVersion === undefined
+  if (w.provenanceVersion !== undefined && w.provenanceVersion !== 1)
+    throw Error('Unsupported material provenance version.')
   if (w.discoveries !== undefined && (!Array.isArray(w.discoveries) ||
       !w.discoveries.every(n => typeof n === 'string' && n.trim()) ||
       new Set(w.discoveries).size !== w.discoveries.length))
@@ -41,7 +44,7 @@ export function validateWorld(w: World) {
   finite(w.time, 'World time', 0)
   finite(w.next, 'Identity sequence', 1)
   if (!Number.isSafeInteger(w.next)) throw Error('Invalid identity sequence.')
-  const bodies = new Map<Entity, Body>()
+  const bodies = new Map<Entity, Body & { provenance?: MatterProvenance }>()
   for (const [id, e] of Object.entries(w.entities)) {
     if (
       !/^ENT-\d+$/.test(id) ||
@@ -67,7 +70,8 @@ export function validateWorld(w: World) {
     finite(e.Condition, 'Condition', 0, 1)
     finite(e.Temperature, 'Temperature', -273.15)
     finite(e.Angle, 'Angle')
-    bodies.set(e, restoreBody(e, legacy))
+    const body = restoreBody(e, legacy)
+    bodies.set(e, { ...body, provenance: validateProvenance(w, e, body.Mass) })
     const p = e.Energy
     if (p) {
       for (const k of [
@@ -105,6 +109,7 @@ export function validateWorld(w: World) {
   if (rules) w.rules = rules
   if (blueprints) w.blueprints = blueprints
   w.geometryVersion = 1
+  w.provenanceVersion = 1
   return w
 }
 function sanitizeBlueprint(data: ReturnType<typeof physical>, geometryVersion: World['geometryVersion']) {
@@ -118,6 +123,7 @@ function sanitizeBlueprint(data: ReturnType<typeof physical>, geometryVersion: W
     if (!Object.hasOwn(data, key)) throw Error('Missing blueprint field ' + key)
     Object.assign(sample, { [key]: data[key as keyof typeof data] })
   }
+  sample.provenance = sample.kind === 'matter' ? { origin: 'world' } : undefined
   validateWorld(test)
   return physical(sample)
 }

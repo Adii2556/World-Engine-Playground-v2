@@ -1,10 +1,14 @@
 # Physical energy overhaul · developer checkpoint
 
+**Milestone 6 complete on `overhaul/physical-energy`.** Spell-created matter records its temporary origin and paying executor. Copies receive their own supplier. Added kilograms retain their supplier through resizing, handoff, and save/load. Older matter with no provenance is marked legacy. The [reference swords](material-registry.md#reference-swords) define the cuboid geometry and density-derived masses used to calibrate Wood to 50,000 J (10 ME) and Iron to 300,000 J (60 ME). Casting overhead is itemized separately.
+
+**Verification.** All 176 Vitest cases and 17 Playwright cases passed, and the type-checked production build succeeded. Tests compare estimates and execution, scale the creation component with mass, preserve custom settings, and check provenance through copies, temporal restoration, supplier deletion and failed casts. The browser test creates the Wood reference, saves, reloads, and checks its supplier in the inspector.
+
+**Resume at Milestone 7.** Debit stabilization on the world clock using the recorded suppliers. Verify the reference rates of 0.05 ME/s and 0.5 ME/s, deterministic allocation, cleanup and reload. Milestones 7–16 remain open.
+
 **Milestone 5 complete on `overhaul/physical-energy`.** Create (including Speed and Direction), velocity edits and finite impulses price the same kinetic and momentum changes. Moving copies and restored or added mass use the same calculation. Braking dissipates kinetic energy, equal-speed turns require momentum control, and constant-speed coasting incurs no further work. The [motion guide](language.md#motion-turning-and-braking) records the default calibration, speed domain and propulsion limits.
 
 **Verification.** All 161 Vitest cases passed, including 21 motion cases. TypeScript and the production build passed. All 16 Playwright cases passed. The browser rehearsal and live receipt agree that stopping a 2 kg sample from 3 m/s costs 6 J of momentum control and dissipates 9 J under the default settings.
-
-**Resume at Milestone 6.** Record origin and supplier at creation, define the reference sword masses and dimensions, and calibrate Wood and Iron to their 10 ME and 60 ME initial creation targets. Milestones 6–16 remain open.
 
 **Milestone 4 complete on `overhaul/physical-energy`.** Creation, edits, blueprint copies and temporal restoration use shared before/after pricing for sensible heat, latent heat and fire energy. Cooling work and released heat are tracked separately. Supported ranges, phase boundaries, cooling efficiency assumptions and the fire calibration are documented in the [material registry](material-registry.md#thermal-settings).
 
