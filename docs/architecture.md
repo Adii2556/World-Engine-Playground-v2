@@ -51,6 +51,16 @@ Base mass is the entity mass less any temporary additions. A spell that grows a 
 
 Worlds marked `provenanceVersion: 1` validate ordinary matter origins, supplier identities and addition masses on load. Older unmarked matter receives the `legacy` origin because its creator cannot be recovered. Scenario import, reset baselines and workspace reload use the same migration.
 
+### World-clock stabilization
+
+Each positive world-clock advance reads the current mass, provenance and material coefficients. Each supplier covers its own share at its current efficiency. Stored-energy executors use their own pool through the same mechanism as living executors. Replenishment accrues concurrently with draw and is capped by storage capacity. The output limit is the supplier's output scaled by condition and stability. Casts, transfers and stabilization share the same per-second output meter.
+
+Within each integer world-second the allocator considers targets in ascending numeric identity order. For a world or legacy body it considers its additions in their stored order. Earlier commitments get first claim on available balance above reserve, ongoing recovery, and output for the rest of that second. A later commitment can use the remaining supply for a fractional second. Only elapsed time is debited. At the first shortage the clock removes the affected matter and recomputes commitments. A fully financed window can finish exactly at reserve. The next positive interval requires a new allocation.
+
+A temporary object needs all suppliers of its positive mass. Losing one removes the object and its portal links. A world or legacy body loses only the unfunded addition and resizes at its current density. Zero target condition also ends its obligations. Destroying a target cancels its upkeep immediately. A missing supplier is detected on the next positive clock step. Executor handoff and completed casts leave recorded supplier identities intact.
+
+No live spell frame is needed on reload. The world saves time, balances, per-second meters, cumulative ME supplied and rounding remainders for balances, time and output. Provenance reconstructs outstanding obligations. Old saves with provenance begin paying on their next clock step. Legacy matter with no recorded supplier incurs no retroactive debt.
+
 `src/engine/thermal.ts` prices the common mass between two states from its current temperature and any gained mass from the material reference. Each contribution adds `mass × specific heat × |ΔT|` and `mass × latent heat` for each crossed boundary. Heating pays the full amount. Cooling multiplies it by the configured cooling work ratio and records the extracted heat in `heatRemovedJ`. Removed mass carries away its own thermal state. The same comparison prices geometry edits, scanned copies and temporal restoration.
 
 For fire the state energy is `area × PhenomenonJPerM2 × ((°C + 273.15) / 873.15)^exponent`. Creating the phenomenon pays the full state energy. Later edits pay the positive change and dissipate any decrease to the surroundings. Quote details describe the attempted operation, and the consumption ledger accumulates only committed work and released heat. Legacy saves remain inspectable. A stored temperature outside its supported profile must be corrected in the sandbox before using that state for thermal work.
@@ -78,7 +88,7 @@ Reference capacity benchmarks are 20–30 ME for a newborn, 150–200 for an ord
 | Space | Paired portal anchors, local displacement scaling, isolation | Portal entry is sampled at clock-step endpoints within 0.75 m. Large steps can skip an entrance. Spatial scale applies to the target’s own travel. |
 | Time | Local rates, freeze and restoration of a recorded entity’s physical properties | A record requires the original identity to exist. Energy balances, identity creation, active spells and the global clock stay outside restoration. |
 | Complexity | Separate class set, structural depth, requested precision, observed scale, knowledge proxy, projected fee and difficulty | Weights are editable. The metrics support comparisons within experiments. They do not establish canonical tiers. |
-| Exchange | Configurable casting overhead plus materialization, thermal, phase-change, phenomenon, kinetic and momentum-control work at 5,000 J per ME, adjusted for executor efficiency | Continuous maintenance is scheduled for Milestone 7. |
+| Exchange | Configurable casting overhead, physical work at 5,000 J per ME, and world-clock stabilization debits against the responsible suppliers | Initial fees and continuous supply are accounted for separately. |
 
 The One Wizard’s universal compiler contributes knowledge and instantaneous fictional compilation. Executors supply energy. Open questions include permanent pricing, reserve exceptions, the authority required for advanced reassignment, realistic resistance, biological growth and causal time travel.
 

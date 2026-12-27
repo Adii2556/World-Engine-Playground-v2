@@ -1,10 +1,14 @@
 # Physical energy overhaul · developer checkpoint
 
+**Milestone 7 complete on `overhaul/physical-energy`.** The world clock draws stabilization from the suppliers recorded in material provenance. At full efficiency the reference Wood object uses 0.05 ME/s and Iron uses 0.5 ME/s. Older entities have first claim within each simulated second. A shortage removes an unfunded temporary object or the affected addition to world matter. The [world-clock rules](architecture.md#world-clock-stabilization) describe fractional funding, recovery, shared output meters, explicit release and resuming from a save.
+
+**Verification.** The isolated checkpoint passed all 195 Vitest tests, the type-checked production build and all 18 Playwright tests. The stabilization suite checks both reference rates, simultaneous suppliers, reserve and output limits, exact funding across 1,000 fractional steps, release, deletion and old settings. The browser regression resumes partway through a supply window, observes the younger object disappear and checks the surviving object's supplier balance.
+
+**Resume at Milestone 8.** Add permanent reconstruction using compatible permanent inputs. Verify input consumption, leftovers, atomic failure and exemption from stabilization. Milestones 8–16 remain open.
+
 **Milestone 6 complete on `overhaul/physical-energy`.** Spell-created matter records its temporary origin and paying executor. Copies receive their own supplier. Added kilograms retain their supplier through resizing, handoff, and save/load. Older matter with no provenance is marked legacy. The [reference swords](material-registry.md#reference-swords) define the cuboid geometry and density-derived masses used to calibrate Wood to 50,000 J (10 ME) and Iron to 300,000 J (60 ME). Casting overhead is itemized separately.
 
 **Verification.** All 176 Vitest cases and 17 Playwright cases passed, and the type-checked production build succeeded. Tests compare estimates and execution, scale the creation component with mass, preserve custom settings, and check provenance through copies, temporal restoration, supplier deletion and failed casts. The browser test creates the Wood reference, saves, reloads, and checks its supplier in the inspector.
-
-**Resume at Milestone 7.** Debit stabilization on the world clock using the recorded suppliers. Verify the reference rates of 0.05 ME/s and 0.5 ME/s, deterministic allocation, cleanup and reload. Milestones 7–16 remain open.
 
 **Milestone 5 complete on `overhaul/physical-energy`.** Create (including Speed and Direction), velocity edits and finite impulses price the same kinetic and momentum changes. Moving copies and restored or added mass use the same calculation. Braking dissipates kinetic energy, equal-speed turns require momentum control, and constant-speed coasting incurs no further work. The [motion guide](language.md#motion-turning-and-braking) records the default calibration, speed domain and propulsion limits.
 

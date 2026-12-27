@@ -149,6 +149,7 @@ export const signatures: Record<string, Signature> = {
     'Apply an impulse in N·s to a positive mass. Velocity changes by force × seconds / kg.',
   ),
   'Observe.Material': sig('Name:String', 'Material', 'Look up a known material definition by name.'),
+  'Modify.ReleaseStabilization': sig('Target:Entity', 'Void', 'Withdraw your stabilization from a temporary object or your addition to world matter.'),
   'Modify.Move': sig(
     'Target:Entity Offset:Vector',
     'Entity',

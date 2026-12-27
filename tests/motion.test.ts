@@ -114,7 +114,9 @@ Modify.ApplyForce(X,Right*100,0)`)
   advance(vm.world, 2)
   expect(e.Position).toEqual([10, 2, 5])
   expect(e.Velocity).toEqual([3, 0, 0])
-  expect(payer.Current).toBe(balance)
+  // Clock time pays for the temporary water even while the body coasts freely.
+  expect(vm.world.stabilizationPaid?.[vm.world.executor]).toBeCloseTo(0.003)
+  expect(payer.Current).toBeCloseTo(balance - 0.003, 10)
 })
 
 it.each([

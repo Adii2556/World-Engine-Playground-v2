@@ -22,6 +22,7 @@ Arguments use their declared order or case-sensitive names. A question mark mark
 | `Observe(Property Property)` | `Observed` | Read a live property and pay observation cost. |
 | `Create(Source Source, Quantity? Number, Mass? Number, Name? String, Position? Vector, Geometry? Geometry, Radius? Number, Diameter? Number, Temperature? Number, Velocity? Vector, Acceleration? Vector, Speed? Number, Direction? Vector, Density? Number, Pressure? Number, Angle? Number, Precision? Number, Duration? Number)` | `Entity` | Instantiate a material or scanned blueprint with a fresh identity. |
 | `Destroy(Target Entity)` | `Void` | Remove an entity from the world. |
+| `Modify.ReleaseStabilization(Target Entity)` | `Void` | The unbound executor withdraws its stabilization from the target. A fully temporary object disappears. A world or legacy body loses only that executor's temporary addition. |
 | `Modify(Property Property, Value Matched)` | `Matched` | Write a compatible value to a property address. |
 | `Observe.Detect(Name? String, Radius? Number, Identity? String)` | `List:Entity` | Find matching entities within a radius around Self. |
 | `Observe.Blueprint(Name String)` | `Blueprint` | Retrieve an imported, named physical blueprint. |

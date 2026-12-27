@@ -40,11 +40,14 @@ export type Entity = {
   Pressure: number
   Resistance: number
   Energy?: Pool
+  // The unrounded fraction of the last clock balance, in ME.
+  stabilizationCarry?: { balance: number; remainder: number }
   provenance?: MatterProvenance
   bound: boolean
   scale: number
   isolated: boolean
 }
+export type EnergyMeter = { time: number; input: number; output: number; outputRemainder?: number }
 export type World = {
   version: 2
   geometryVersion?: 1
@@ -52,9 +55,11 @@ export type World = {
   discoveries?: string[]
   blueprints?: Record<string, ReturnType<typeof physical>>
   rules?: import('../engine/costs').Settings
-  meters?: Record<string, { time: number; input: number; output: number }>
+  meters?: Record<string, EnergyMeter>
+  stabilizationPaid?: Record<string, number>
   name: string
   time: number
+  clockRemainder?: number
   next: number
   executor: string
   entities: Record<string, Entity>
@@ -151,6 +156,12 @@ export function entity(w: World, id: string): Entity {
   if (!Object.hasOwn(w.entities, id))
     throw Error('Target ' + id + ' no longer exists.')
   return w.entities[id]
+}
+export function removeEntity(w: World, id: string) {
+  delete w.entities[id]
+  w.links = w.links.filter(link => link.a !== id && link.b !== id)
+  if (w.meters) delete w.meters[id]
+  if (w.executor === id) w.executor = Object.values(w.entities).find(e => e.Energy)?.Identity ?? ''
 }
 export function resolve(w: World, p: any): any {
   const e = entity(w, p.id)

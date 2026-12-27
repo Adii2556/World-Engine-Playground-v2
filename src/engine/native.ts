@@ -1,6 +1,7 @@
 import {
   proposeEntity,
   insertEntity,
+  removeEntity,
   entity,
   finite,
   physical,
@@ -21,6 +22,7 @@ import { physicalChange } from './physical'
 import { checkSpellAcceleration, motionChange } from './motion'
 import { thermalChange } from './thermal'
 import { resizeProvenance } from '../world/provenance'
+import { prepareSupplyLoss } from '../world/stabilization'
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
@@ -185,16 +187,19 @@ export function prepare(
       apply: () => ref(insertEntity(w, proposed).Identity),
     }
   }
+  if (name === 'Modify.ReleaseStabilization') {
+    const e = get(a.Target)
+    if (self.bound) throw Error('Release the withdrawal binding before interrupting stabilization.')
+    const release = prepareSupplyLoss(w, e, self.Identity)
+    return { target: e.Identity, apply: () => { release(); return null } }
+  }
   if (name === 'Destroy') {
     const e = get(a.Target)
     return {
       quantity: e.Mass,
       target: e.Identity,
       apply: () => {
-        delete w.entities[e.Identity]
-        w.links = w.links.filter(
-          (l) => l.a !== e.Identity && l.b !== e.Identity,
-        )
+        removeEntity(w, e.Identity)
         return null
       },
     }

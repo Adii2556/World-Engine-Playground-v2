@@ -403,6 +403,7 @@ function renderInspector() {
           ) + ' ME',
         ) +
         kv('Spell consumption', format(vm?.spent ?? 0) + ' ME') +
+        kv('Stabilization supplied', format(world.stabilizationPaid?.[executor.Identity] ?? 0) + ' ME') +
         (vm ? '<details id="energy-detail"><summary>Consumption breakdown</summary>' +
           kv('Focused cast', '#' + casts.find(c => c.machine === vm)?.id + ' · ' + vm.executor) +
           kv('Physical work', format(vm.consumption.physicalJ) + ' J') +
@@ -646,6 +647,10 @@ function start(step = false) {
     tick()
   }
 }
+function stepWorldClock() {
+  for (const loss of advance(world, 0.1, settings))
+    message('world', 'Stabilization ended for ' + loss.target + ' (' + loss.supplier + ', ' + loss.reason + ').')
+}
 function tick() {
   clearTimeout(clock)
   for (const { machine } of casts) {
@@ -656,7 +661,7 @@ function tick() {
       if (machine.completed !== before) break
     }
   }
-  if (simRunning) advance(world, 0.1, settings)
+  if (simRunning) stepWorldClock()
   sync()
   if (casts.some(c => c.machine.state === 'running') || simRunning)
     clock = window.setTimeout(tick, 100 / speed)
@@ -1066,7 +1071,7 @@ async function action(a: string) {
       el('view-panel').classList.toggle('expanded')
       break
     case 'step-time':
-      advance(world, 0.1, settings)
+      stepWorldClock()
       sync()
       break
     case 'time':

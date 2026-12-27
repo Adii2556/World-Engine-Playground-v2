@@ -119,7 +119,14 @@ Reversing that sample from 3 m/s right to 3 m/s left uses 12 N·s and leaves its
 
 Spell-driven motion requires positive mass and supports classical speeds up to 3,000,000 m/s. Nonzero sustained acceleration can be supplied by a sandbox scenario. For spell propulsion, use `Modify.ApplyForce` with a finite duration. The impulse is applied once, at cast time.
 
+### Stabilization
+
+Ordinary matter created by a spell draws ongoing energy from its recorded supplier. World and legacy matter incur upkeep only on kilograms added by spells. Local time effects leave the world-clock obligation in force. A crystal or storage entity can supply its own creations when explicitly chosen as executor. Executor handoff, stopping a cast and withdrawing from a running spell preserve its completed creations and their suppliers.
+
+An unbound supplier can end its obligation by casting `Modify.ReleaseStabilization(target)`. This drops a fully temporary object or removes that supplier's temporary addition to a world or legacy body. Losing the target's last point of condition, losing a required supplier or exhausting usable energy or output can also end stabilization. The world log identifies the affected object and supplier.
+
 ## Open research questions
+
 Final prices, training curves, time per recovery cycle, practical precision, binding authority, handoff authorization, global time reversal and causal paradoxes remain open. The simulator models local state and permits logical errors. Host execution limits bound browser work.
 
 ## Results and identity

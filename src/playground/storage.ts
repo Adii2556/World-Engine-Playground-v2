@@ -42,6 +42,10 @@ export function validateWorld(w: World) {
       new Set(w.discoveries).size !== w.discoveries.length))
     throw Error('Invalid material discovery registry.')
   finite(w.time, 'World time', 0)
+  if (w.clockRemainder !== undefined) {
+    const tolerance = 10 * Number.EPSILON * w.time
+    finite(w.clockRemainder, 'Clock remainder', -tolerance, tolerance)
+  }
   finite(w.next, 'Identity sequence', 1)
   if (!Number.isSafeInteger(w.next)) throw Error('Invalid identity sequence.')
   const bodies = new Map<Entity, Body & { provenance?: MatterProvenance }>()
@@ -73,6 +77,12 @@ export function validateWorld(w: World) {
     const body = restoreBody(e, legacy)
     bodies.set(e, { ...body, provenance: validateProvenance(w, e, body.Mass) })
     const p = e.Energy
+    if (e.stabilizationCarry !== undefined) {
+      if (!p || !e.stabilizationCarry) throw Error('Invalid stabilization balance remainder.')
+      const balance = finite(e.stabilizationCarry.balance, 'Rounded stabilization balance', 0)
+      const ulp = Math.max(Number.MIN_VALUE, Number.EPSILON * balance)
+      finite(e.stabilizationCarry.remainder, 'Stabilization balance remainder', -ulp, ulp)
+    }
     if (p) {
       for (const k of [
         'Current',
@@ -103,8 +113,21 @@ export function validateWorld(w: World) {
   for (const l of w.links)
     if (!w.entities[l.a] || !w.entities[l.b] || l.a === l.b)
       throw Error('Invalid portal endpoints.')
-  for (const m of Object.values(w.meters ?? {}))
+  for (const m of Object.values(w.meters ?? {})) {
     for (const k of ['time', 'input', 'output'] as const) finite(m[k], k, 0)
+    if (m.outputRemainder !== undefined) {
+      const ulp = Math.max(Number.MIN_VALUE, Number.EPSILON * m.output)
+      finite(m.outputRemainder, 'Output meter remainder', -ulp, ulp)
+    }
+  }
+  if (w.stabilizationPaid !== undefined) {
+    if (!w.stabilizationPaid || typeof w.stabilizationPaid !== 'object' || Array.isArray(w.stabilizationPaid))
+      throw Error('Invalid stabilization ledger.')
+    for (const [id, amount] of Object.entries(w.stabilizationPaid)) {
+      if (!/^ENT-\d+$/.test(id) || Number(id.slice(4)) >= w.next) throw Error('Invalid stabilization supplier.')
+      finite(amount, 'Stabilization paid', 0)
+    }
+  }
   for (const [e, body] of bodies) Object.assign(e, body)
   if (rules) w.rules = rules
   if (blueprints) w.blueprints = blueprints

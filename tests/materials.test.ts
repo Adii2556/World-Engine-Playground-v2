@@ -70,7 +70,7 @@ describe('material registry', () => {
     old.cost.magnitude = 0
 
     const migrated = validateSettings(old)
-    expect(migrated.materialRegistryVersion).toBe(2)
+    expect(migrated.materialRegistryVersion).toBe(3)
     expect(migrated.materials.Wood).toMatchObject({
       ...custom, SpecificHeatJPerKgK: 2345, StabilizationWPerKg: 0, State: 'solid',
     })

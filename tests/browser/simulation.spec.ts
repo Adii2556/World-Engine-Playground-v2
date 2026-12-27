@@ -1,5 +1,35 @@
 import { test, expect } from '@playwright/test'
 const url = new URL('../../dist/index.html', import.meta.url).href
+test('resumes a fractional stabilization shortage from a saved world', async ({ page }) => {
+  await page.goto(url)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.getByLabel('Spell source').fill('Create(Water,Name="Older")\nCreate(Water,Name="Younger")')
+  await button('Run').click()
+  await expect(page.locator('#runtime-state')).toHaveText('Completed')
+  await button('Save').click()
+  await page.evaluate(() => {
+    const key = 'world-engine.workspace.v2', data = JSON.parse(localStorage.getItem(key)!)
+    data.settings.materials.Water.StabilizationWPerKg = 5000
+    data.world.rules = data.settings
+    const p = data.world.entities[data.world.executor].Energy
+    p.Replenishment = 0
+    p.Current = p.VitalReserve + 1.15
+    localStorage.setItem(key, JSON.stringify(data))
+  })
+  await page.reload()
+  await button('Step clock').click()
+  await expect(page.locator('#entity-count')).toHaveText('6')
+  await button('Save').click()
+  await page.reload()
+  await button('Step clock').click()
+  await expect(page.locator('#entity-count')).toHaveText('5')
+  await expect(page.locator('#logs')).toContainText('Stabilization ended for ENT-006')
+  await button('Save').click()
+  const world = await page.evaluate(() => JSON.parse(localStorage.getItem('world-engine.workspace.v2')!).world)
+  expect(world.entities['ENT-005'].Name).toBe('Older')
+  expect(world.stabilizationPaid[world.executor]).toBeCloseTo(0.35, 10)
+  expect(world.entities[world.executor].Energy.Current).toBeCloseTo(5.8, 10)
+})
 test('canvas selects world entities and reflects simulation controls', async ({
   page,
 }) => {

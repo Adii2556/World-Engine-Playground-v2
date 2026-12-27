@@ -1,8 +1,23 @@
-import { available, entity, finite, type World } from '../world/model'
+import { available, entity, finite, type EnergyMeter, type Entity, type World } from '../world/model'
+import { addWithRemainder } from '../world/units'
 import type { Action, Args, Context } from './native'
 import { quote, basePolicy, type Policy } from './costs'
 import type { Machine } from './runtime'
 export class Exhausted extends Error {}
+export function meterAt(w: World, id: string, second: number): EnergyMeter {
+  const meter = w.meters?.[id]
+  return meter?.time === second ? meter : { time: second, input: 0, output: 0 }
+}
+export function withOutput(meter: EnergyMeter, amount: number): EnergyMeter {
+  const { value, remainder } = addWithRemainder(meter.output, amount, meter.outputRemainder)
+  const next: EnergyMeter = { time: meter.time, input: meter.input, output: finite(value, 'Output meter', 0) }
+  if (remainder) next.outputRemainder = remainder
+  return next
+}
+export function outputCapacity(e: Entity) {
+  return finite(e.Energy!.Output, 'Executor output', 0) *
+    finite(e.Condition, 'Condition', 0, 1) * finite(e.Energy!.Stability, 'Executor stability', 0, 1)
+}
 export function transfer(
   name: string,
   a: Args,
@@ -56,21 +71,17 @@ export function prepareCharge(
   const send = action.transfer?.sent ?? 0,
     required = finite(total + send, 'Energy cost', 0)
   const time = Math.floor(w.time)
-  const meter = (id: string) => {
-    const current = w.meters?.[id]
-    return current?.time === time ? current : { time, input: 0, output: 0 }
-  }
-  const source = meter(e.Identity),
+  const source = meterAt(w, e.Identity, time),
     dest = action.transfer?.recipient
-  const recipient = dest ? meter(dest.Identity) : undefined
+  const recipient = dest ? meterAt(w, dest.Identity, time) : undefined
   const received = action.transfer?.delivered ?? 0
   finite(p.Current, 'Executor balance', 0, finite(p.Maximum, 'Executor capacity', 0))
   finite(p.VitalReserve, 'Executor reserve', 0, p.Maximum)
   const remaining = (p.Current - send) - total
-  const output = finite(source.output + required, 'Output meter', 0)
+  const updatedSource = withOutput(source, required)
+  const output = updatedSource.output
   const input = finite((recipient?.input ?? 0) + received, 'Input meter', 0)
-  const outputLimit = finite(p.Output, 'Executor output', 0) *
-    finite(e.Condition, 'Condition', 0, 1) * finite(p.Stability, 'Executor stability', 0, 1)
+  const outputLimit = outputCapacity(e)
   let reason = ''
   if (required > available(p) || (required > 0 && remaining < p.VitalReserve))
     reason = 'Usable energy exhausted. Protected reserve preserved.'
@@ -129,7 +140,7 @@ export function prepareCharge(
       Object.assign(ledger, consumption)
       if (required) {
         const meters = w.meters ??= {}
-        meters[e.Identity] = { ...source, output }
+        if (w.entities[e.Identity]) meters[e.Identity] = updatedSource
         if (dest && recipient) meters[dest.Identity] = { ...recipient, input }
       }
     },
@@ -142,12 +153,34 @@ export function charge(name: string, action: Action, args: Args, vm: Machine, po
   payment.commit()
   return payment.details
 }
-export function recover(w: World, dt: number, period: number, growth: number) {
+export function cyclesPerSecond(e: Entity, period: number) {
+  return e.kind === 'living' ? e.TimeRate * e.Condition / period : 0
+}
+export function clockRemainder(e: Entity) {
+  return e.stabilizationCarry?.balance === e.Energy!.Current ? e.stabilizationCarry.remainder : 0
+}
+export function prepareRecovery(w: World, dt: number, period: number, growth: number, draws?: ReadonlyMap<string, number>) {
+  const updates: Array<() => void> = []
   for (const e of Object.values(w.entities)) {
     const p = e.Energy
-    if (!p || e.kind !== 'living') continue
-    const cycles = (dt * e.TimeRate * e.Condition) / period
-    p.Maximum = finite(p.Maximum + cycles * growth, 'Maximum', 0)
-    p.Current = Math.min(p.Maximum, p.Current + cycles * p.Replenishment)
+    if (!p) continue
+    const cycles = cyclesPerSecond(e, period)
+    const draw = draws?.get(e.Identity) ?? 0
+    const maximum = finite(p.Maximum + dt * (cycles * growth), 'Maximum', 0)
+    const { value: balance, remainder } = addWithRemainder(p.Current, dt * (cycles * p.Replenishment - draw), clockRemainder(e))
+    const floor = Math.min(p.Current, p.VitalReserve)
+    const current = finite(Math.min(maximum, Math.max(floor, balance)), 'Recovered balance', 0)
+    const carry = draw && remainder && Number.isFinite(remainder) && balance === current &&
+      !(balance === floor && remainder < 0) && !(balance === maximum && remainder > 0)
+    updates.push(() => {
+      p.Maximum = maximum
+      p.Current = current
+      if (carry) e.stabilizationCarry = { balance, remainder }
+      else delete e.stabilizationCarry
+    })
   }
+  return () => { for (const apply of updates) apply() }
+}
+export function recover(w: World, dt: number, period: number, growth: number) {
+  prepareRecovery(w, dt, period, growth)()
 }

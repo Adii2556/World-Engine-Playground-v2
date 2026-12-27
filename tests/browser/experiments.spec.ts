@@ -46,7 +46,7 @@ test('reloads legacy registry settings for the workspace, reset baseline and sce
   const data = await page.evaluate(() => JSON.parse(localStorage.getItem('world-engine.workspace.v2')!))
   expect(data.scenarios[0].name).toBe('Legacy clay sample')
   for (const rules of [data.settings, data.world.rules, data.baseline.rules, data.scenarios[0].rules]) {
-    expect(rules.materialRegistryVersion).toBe(2)
+    expect(rules.materialRegistryVersion).toBe(3)
     expect(rules.materials.Water).toMatchObject({ Mass: 7, Density: 990, Temperature: 25, State: 'liquid' })
     expect(rules.materials.Clay.Mass).toBe(4)
     expect(rules.materials.Iron.State).toBe('solid')

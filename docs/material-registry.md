@@ -19,7 +19,7 @@ The keys in `src/world/materials.ts` identify the records. Laboratory settings e
 | State, specific heat, conductivity | Reference phase and representative thermal properties at ordinary conditions. Specific heat uses J/(kg·K) and conductivity uses W/(m·K). |
 | Melting and boiling points, fusion and vaporization energies | Reference transitions for Water and Iron at approximately atmospheric pressure. Points use °C and latent heats use J/kg. |
 | Tensile strength, compressive strength, elastic modulus | Representative solid properties in Pa. The Wood record approximates loading along the grain. Species, grade, moisture and orientation can change these values considerably. |
-| Materialization, stabilization, reconstruction | The general defaults are 5,000 J/kg, 5 W/kg and 1,000 J/kg. Wood and Iron have calibrated materialization coefficients. Automatic stabilization is scheduled for Milestone 7. |
+| Materialization, stabilization, reconstruction | The general defaults are 5,000 J/kg, 5 W/kg and 1,000 J/kg. Wood and Iron have calibrated creation and stabilization coefficients. |
 | Temporary strength factor | Dimensionless ordinary-matter default of 0.775. The permitted range is 0.75–0.80. |
 | Phenomenon energy per area | Fire has a provisional reference value of 5,000 J/m². Its existing 0.1 kg default provides a separate mass for motion. |
 
@@ -45,6 +45,12 @@ Create(Observe.Material("Iron"),Geometry=Cuboid(1,0.04,0.005))
 
 At rest, at the registry temperature and full executor efficiency, the initial materialization components are 10 ME and 60 ME. The default two-argument `Create` adds 1.60 ME of casting overhead. Its receipts therefore show 11.60 ME and 61.60 ME respectively. Material lookup has its own receipt. The estimate and live cast use the same coefficients.
 
+### Stabilization on the world clock
+
+At full supplier efficiency the Wood reference requires **0.05 ME/s** (250 W), and Iron requires **0.5 ME/s** (2,500 W). Their `StabilizationWPerKg` values are derived from 250 / 0.480 and 2,500 / 1.574 respectively. The registry exposes these as editable material properties. Each positive elapsed interval draws `temporary kg × W/kg × seconds / (5,000 × supplier efficiency)` ME. For example, keeping both references for one simulated minute draws 33 ME at full efficiency. Changing the mass, supplier efficiency or active laboratory rules changes the next interval's draw.
+
+The inspector's **Stabilization supplied** is the cumulative world-clock expenditure by the selected executor. Replenishment and the one-time casting fee have separate accounting. Stepping or playing the world clock advances upkeep after a cast finishes. Pausing the clock suspends both motion and upkeep.
+
 ## Thermal settings
 
 The inclusive `MinTemperatureC` and `MaxTemperatureC` bounds define the range supported by each simulation profile. They are configurable modeling limits. Older settings that omit them inherit the matching shipped material's range. Other profiles default to −100…400 °C. The engine accepts configured bounds within −273.15…4,000 °C.
@@ -69,6 +75,6 @@ Fire uses `PhenomenonJPerM2` at a reference temperature of 873.15 K and a config
 
 ## Version 2 settings
 
-Loading settings without `materialRegistryVersion` upgrades the registry to revision 2. For a shipped name with the same category, missing metadata comes from the preset and saved values take precedence, including zero. A custom name or changed category keeps its own definition. Missing Wood and Iron records receive fresh defaults.
+Loading settings without `materialRegistryVersion` upgrades the registry to revision 3. For a shipped name with the same category, missing metadata comes from the preset and saved values take precedence, including zero. A custom name or changed category keeps its own definition. Missing Wood and Iron records receive fresh defaults.
 
-Revision 1 Wood and Iron records with the former default of exactly 5,000 J/kg receive the new calibration. Revision 1 stored no flag distinguishing a deliberately entered 5,000 from that default. Other saved coefficients, explicit zeroes, absent optional fields and deleted materials are preserved. Revision 2 accepts 5,000 J/kg as an explicit override on subsequent loads. The five language constants remain required. Entity dimensions and matter provenance have their own migration rules in the [architecture guide](architecture.md).
+Revision 1 Wood and Iron records with the former default of exactly 5,000 J/kg receive the creation calibration. Revision 1 and 2 records with the former stabilization default of exactly 5 W/kg receive the new upkeep calibration. These old revisions store no flag distinguishing a deliberately entered former default. Other saved coefficients, explicit zeroes, absent optional fields and deleted materials are preserved. Revision 3 accepts both former defaults as explicit overrides. The five language constants remain required. Entity dimensions and matter provenance have their own migration rules in the [architecture guide](architecture.md).

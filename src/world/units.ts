@@ -11,6 +11,14 @@ export function finite(
 
 export const JOULES_PER_ME = 5_000
 
+/** Retain the rounding residual for the next installment of a clock or meter. */
+export function addWithRemainder(base: number, delta: number, carry = 0) {
+  const increment = delta + carry
+  const value = base + increment
+  const applied = value - base
+  return { value, remainder: (base - (value - applied)) + (increment - applied) }
+}
+
 /** ME required to supply physical work at the given executor efficiency. */
 export function joulesToME(joules: number, efficiency = 1) {
   finite(joules, 'Physical energy (J)', 0)
