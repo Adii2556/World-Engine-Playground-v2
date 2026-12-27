@@ -25,7 +25,7 @@ function latentHeat(from: number, to: number, point: number | undefined, latent:
   return finite(latent, 'Latent heat (J/kg)', 0)
 }
 
-export function physicalChange(before: State | undefined, after: State, registry: Record<string, Material>, sourceTemperature?: number) {
+export function thermalChange(before: State | undefined, after: State, registry: Record<string, Material>, sourceTemperature?: number) {
   const material = Object.hasOwn(registry, after.Material) ? registry[after.Material] :
     after.kind === 'matter' ? registry.Ground : undefined
   checkTemperature(after.Material, after.kind, after.Temperature, material)

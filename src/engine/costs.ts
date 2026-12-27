@@ -10,8 +10,10 @@ export type Policy = {
   duration: number
   resistance: number
   maintenance: number
+  momentumJPerNs?: number
   mode: 'additive' | 'scaled'
 }
+const defaultMomentumJPerNs = 1
 export const basePolicy: Policy = {
   operation: {
     Observe: 0.12,
@@ -28,6 +30,7 @@ export const basePolicy: Policy = {
   duration: 0.03,
   resistance: 0.02,
   maintenance: 0.015,
+  momentumJPerNs: defaultMomentumJPerNs,
   mode: 'additive',
 }
 export const defaultSettings = {
@@ -47,7 +50,7 @@ export const defaultSettings = {
   },
 }
 export type Settings = typeof defaultSettings
-export type PhysicalWork = Partial<Record<'materialization' | 'thermal' | 'phaseChange' | 'phenomenon' | 'kinetic' | 'potential' |
+export type PhysicalWork = Partial<Record<'materialization' | 'thermal' | 'phaseChange' | 'phenomenon' | 'kinetic' | 'momentumControl' | 'potential' |
   'structural' | 'reconstruction' | 'spatial' | 'temporal', number>>
 
 export function materializationWork(kind: string, beforeKg: number, afterKg: number, material?: Material): PhysicalWork | undefined {
@@ -58,7 +61,14 @@ export function materializationWork(kind: string, beforeKg: number, afterKg: num
 }
 
 export function quote(name: string, action: Action, a: Args, policy: Policy, efficiency = 1) {
-  const componentsJ = action.workJ ?? {}
+  const componentsJ: PhysicalWork = { ...action.workJ }
+  const motion = action.motion
+  if (motion?.kineticJ) componentsJ.kinetic = motion.kineticJ
+  if (motion?.impulseNs) {
+    const coefficient = finite(policy.momentumJPerNs ?? defaultMomentumJPerNs, 'Momentum control (J per N·s)', Number.MIN_VALUE)
+    componentsJ.momentumControl = finite(motion.impulseNs * coefficient, 'Momentum control work (J)', Number.MIN_VALUE)
+  }
+  const pricedPhysically = action.workJ !== undefined || motion !== undefined
   const physicalJ = finite(Object.values(componentsJ).reduce(
     (sum, work) => sum + finite(work, 'Physical component (J)', 0), 0,
   ), 'Physical energy (J)', 0)
@@ -68,27 +78,31 @@ export function quote(name: string, action: Action, a: Args, policy: Policy, eff
   const efficiencyLossME = supplyME - physicalME
   const op = policy.operation[name.split('.')[0]]
   const factor = policy.mode === 'scaled' ? op : 1
+  // ApplyForce integrates the duration into one instantaneous impulse.
+  const duration = name === 'Modify.ApplyForce' ? 0 : (a.Duration ?? 0)
   const overhead: Record<string, number> = op === undefined ? {} : {
     operation: op,
-    magnitude: action.workJ ? 0 : (action.magnitude ?? 0) * policy.magnitude * factor,
-    quantity: action.workJ ? 0 : (action.quantity ?? 0) * policy.quantity * factor,
+    magnitude: pricedPhysically ? 0 : (action.magnitude ?? 0) * policy.magnitude * factor,
+    quantity: pricedPhysically ? 0 : (action.quantity ?? 0) * policy.quantity * factor,
     complexity: (action.complexity ?? 1) * policy.complexity * factor,
     precision: (a.Precision ?? 0) * policy.precision * factor,
-    duration: (a.Duration ?? 0) * policy.duration * factor,
+    duration: duration * policy.duration * factor,
     resistance: (action.resistance ?? 0) * policy.resistance * factor,
-    maintenance: (a.Duration ?? 0) * policy.maintenance * factor,
+    maintenance: duration * policy.maintenance * factor,
   }
   const overheadME = Object.values(overhead).reduce((sum, fee) => sum + finite(fee, 'Casting overhead', 0), 0)
   const total = finite(overheadME + supplyME, 'Estimated cost', 0)
-  const breakdown = action.workJ ? { ...overhead, physical: physicalME, efficiencyLoss: efficiencyLossME } : overhead
+  const breakdown = pricedPhysically ? { ...overhead, physical: physicalME, efficiencyLoss: efficiencyLossME } : overhead
   return { total, breakdown, overheadME, componentsJ, physicalJ, supplyME, efficiencyLossME, efficiency,
-    heatRemovedJ: action.heatRemovedJ ?? 0 }
+    heatRemovedJ: action.heatRemovedJ ?? 0, impulseNs: motion?.impulseNs ?? 0, kineticRemovedJ: motion?.kineticRemovedJ ?? 0 }
 }
 export function validateSettings(s: Settings): Settings {
   if (!['additive', 'scaled'].includes(s.cost.mode))
     throw Error('Unknown cost policy.')
   for (const k of Object.keys(basePolicy.operation))
     finite(s.cost.operation[k], k, 0)
+  if (s.cost.momentumJPerNs === undefined) s.cost.momentumJPerNs = defaultMomentumJPerNs
+  finite(s.cost.momentumJPerNs, 'Momentum control (J per N·s)', Number.MIN_VALUE)
   for (const [k, v] of Object.entries(basePolicy))
     if (typeof v === 'number') finite(s.cost[k as keyof Policy] as number, k, 0)
   if (finite(s.recoveryPeriod, 'Recovery period') <= 0)

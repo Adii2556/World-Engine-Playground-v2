@@ -285,7 +285,8 @@ export function settingsPanel(
       numberField('Seconds per recovery cycle', 'recoveryPeriod') + numberField('Growth per cycle', 'growthPerCycle') +
       '</div><details><summary>Operation fees and coefficients</summary><div class="law-fields">' +
       Object.keys(defaultSettings.cost.operation).map(k => numberField(k + ' base fee', 'cost.operation.' + k)).join('') +
-      Object.entries(defaultSettings.cost).filter(([,v]) => typeof v === 'number').map(([k]) => numberField(k + ' coefficient', 'cost.' + k)).join('') +
+      Object.entries(defaultSettings.cost).filter(([,v]) => typeof v === 'number').map(([k]) =>
+        numberField(k === 'momentumJPerNs' ? 'Momentum control (J per N·s)' : k + ' coefficient', 'cost.' + k)).join('') +
       '</div></details><h3>Complexity tiers</h3><div class="law-fields">' +
       numberField('Tier II minimum score', 'tiers.intermediate') + numberField('Tier III minimum score', 'tiers.advanced') +
       '</div><details open><summary>Material definitions and advanced JSON</summary><label>Laboratory configuration<textarea spellcheck="false" id="config"></textarea></label></details>' +

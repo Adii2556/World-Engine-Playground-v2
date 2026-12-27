@@ -403,6 +403,7 @@ function renderInspector() {
           kv('Focused cast', '#' + casts.find(c => c.machine === vm)?.id + ' · ' + vm.executor) +
           kv('Physical work', format(vm.consumption.physicalJ) + ' J') +
           (vm.consumption.heatRemovedJ > 0 ? kv('Heat released to surroundings', format(vm.consumption.heatRemovedJ) + ' J') : '') +
+          (vm.consumption.kineticRemovedJ > 0 ? kv('Kinetic energy dissipated', format(vm.consumption.kineticRemovedJ) + ' J') : '') +
           Object.entries(vm.consumption.components).map(([k,v]) => kv(k, format(v) + ' ME')).join('') +
           kv('Principal sent', format(vm.consumption.sent) + ' ME') +
           kv('Delivered', format(vm.consumption.received) + ' ME') +
@@ -588,6 +589,7 @@ function estimate() {
       classification: classify(program!, preview, settings.classification, settings.tiers),
       physicalJ: preview.consumption.physicalJ,
       heatRemovedJ: preview.consumption.heatRemovedJ,
+      kineticRemovedJ: preview.consumption.kineticRemovedJ,
       operations: preview.logs
         .filter((e) => e.details)
         .map((e) => ({ operation: e.text, ...e.details })),

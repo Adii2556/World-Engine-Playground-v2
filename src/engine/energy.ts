@@ -115,6 +115,7 @@ export function prepareCharge(
     components,
     physicalJ: finite(ledger.physicalJ + quoted.physicalJ, 'Accumulated physical work', 0),
     heatRemovedJ: finite(ledger.heatRemovedJ + quoted.heatRemovedJ, 'Accumulated heat removed', 0),
+    kineticRemovedJ: finite(ledger.kineticRemovedJ + quoted.kineticRemovedJ, 'Accumulated kinetic energy removed', 0),
     sent: finite(ledger.sent + send, 'Accumulated principal', 0),
     received: finite(ledger.received + received, 'Accumulated delivery', 0),
     loss: finite(ledger.loss + (send - received), 'Accumulated transfer loss', 0),

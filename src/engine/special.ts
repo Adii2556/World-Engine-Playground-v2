@@ -1,6 +1,6 @@
 import { entity, finite, ref, physical } from '../world/model'
 import type { Extension } from './native'
-import { physicalChange } from './thermal'
+import { physicalChange } from './physical'
 export const special: Extension = (name, a, ctx) => {
   const w = ctx.world
   if (!['Spatial', 'Temporal'].includes(name.split('.')[0])) return

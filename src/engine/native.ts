@@ -17,7 +17,9 @@ import {
 import { writable } from '../language/catalog'
 import { defaultBody, massFromQuantity, measure, resolveBody } from '../world/geometry'
 import type { PhysicalWork } from './costs'
-import { physicalChange } from './thermal'
+import { physicalChange } from './physical'
+import { checkSpellAcceleration, motionChange } from './motion'
+import { thermalChange } from './thermal'
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
@@ -27,6 +29,7 @@ export type Action = {
   complexity?: number
   workJ?: PhysicalWork
   heatRemovedJ?: number
+  motion?: ReturnType<typeof motionChange>
   transfer?: { sent: number; delivered: number; recipient: Entity }
   target?: string
 }
@@ -107,6 +110,7 @@ export function prepare(
     const velocity = point(e.Velocity, impulse, (v, j) => finite(v + j / e.Mass, 'Velocity'))
     return {
       quantity: e.Mass,
+      motion: motionChange(e, { Mass: e.Mass, Velocity: velocity }),
       magnitude: finite(Math.hypot(...impulse), 'Impulse'),
       resistance: e.Resistance,
       target: e.Identity,
@@ -145,7 +149,7 @@ export function prepare(
     if (a.Speed !== undefined && a.Velocity)
       throw Error('Choose Speed or Velocity.')
     const direction = a.Direction?.v ?? bp?.Direction ?? [0, 1, 0],
-      length = Math.hypot(...direction)
+      length = finite(Math.hypot(...direction), 'Direction magnitude')
     if (!length) throw Error('Direction requires a nonzero vector.')
     const velocity =
       a.Speed === undefined
@@ -218,7 +222,9 @@ export function prepare(
       key = p.field as keyof Entity
     if (!writable.has(key)) throw Error('Read-only property ' + key + '.')
     const v = a.Value?.tag === 'vector' ? a.Value.v : a.Value
-    const thermal = key === 'Temperature' ? physicalChange(e, { ...e, Temperature: v }, ctx.materials) : undefined
+    const thermal = key === 'Temperature' ? thermalChange(e, { ...e, Temperature: v }, ctx.materials) : undefined
+    const motion = key === 'Velocity' ? motionChange(e, { Mass: e.Mass, Velocity: v }) : undefined
+    if (key === 'Acceleration') checkSpellAcceleration(e.Acceleration, v)
     if (key === 'Direction' && Math.hypot(...v) === 0)
       throw Error('Direction requires a nonzero vector.')
     if (typeof v === 'number')
@@ -237,6 +243,7 @@ export function prepare(
     return {
       target: e.Identity,
       ...thermal,
+      motion,
       quantity: e.Mass,
       resistance: e.Resistance,
       magnitude:

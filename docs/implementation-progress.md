@@ -1,10 +1,14 @@
 # Physical energy overhaul · developer checkpoint
 
+**Milestone 5 complete on `overhaul/physical-energy`.** Create (including Speed and Direction), velocity edits and finite impulses price the same kinetic and momentum changes. Moving copies and restored or added mass use the same calculation. Braking dissipates kinetic energy, equal-speed turns require momentum control, and constant-speed coasting incurs no further work. The [motion guide](language.md#motion-turning-and-braking) records the default calibration, speed domain and propulsion limits.
+
+**Verification.** All 161 Vitest cases passed, including 21 motion cases. TypeScript and the production build passed. All 16 Playwright cases passed. The browser rehearsal and live receipt agree that stopping a 2 kg sample from 3 m/s costs 6 J of momentum control and dissipates 9 J under the default settings.
+
+**Resume at Milestone 6.** Record origin and supplier at creation, define the reference sword masses and dimensions, and calibrate Wood and Iron to their 10 ME and 60 ME initial creation targets. Milestones 6–16 remain open.
+
 **Milestone 4 complete on `overhaul/physical-energy`.** Creation, edits, blueprint copies and temporal restoration use shared before/after pricing for sensible heat, latent heat and fire energy. Cooling work and released heat are tracked separately. Supported ranges, phase boundaries, cooling efficiency assumptions and the fire calibration are documented in the [material registry](material-registry.md#thermal-settings).
 
 **Verification.** All 140 Vitest cases passed, including 19 thermal cases. All 15 Playwright cases passed against the type-checked production build. A browser test reconciles a 10 g freezing sample's estimate and actual ledger. Thermal exchange now boils a 0.1 kg sample within the starter's output budget. Its earlier benchmark used a 2 kg sample, so record this workload change when comparing interpreter timings. The exhaustion fixture uses a supported, unaffordable temperature and the copy lifecycle fixture uses a target it can fund.
-
-**Resume at Milestone 5.** Extend the physical quote for Create, velocity edits and ApplyForce with kinetic-energy and momentum changes, including direction changes and braking. Check creation-time velocity against an equivalent staged velocity edit, preserving the thermal components and prefix semantics. Milestones 5–16 remain open.
 
 **Milestone 3 complete on `overhaul/physical-energy`.** The estimator, runtime debit and operation logs share one physical quote. The first component prices ordinary mass gains from the prepared state, including blueprint creation and temporal restoration. Supply uses the active executor's efficiency. Rejected operations preserve balances, identities, entities, rate meters and committed totals. Estimate still reports the completed prefix when a rehearsal stops early. The [energy accounting notes](architecture.md#execution-and-energy) document the equations, units and scope.
 

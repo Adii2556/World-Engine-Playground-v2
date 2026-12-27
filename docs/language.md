@@ -99,6 +99,26 @@ Cooling releases heat to the surroundings. The default cooling model spends 0.25
 
 Fire creation scales with surface area and absolute temperature. At the default 600 °C, doubling the radius of a sphere quadruples the phenomenon component. Reducing its area or intensity dissipates stored energy. The supported ranges and advanced settings are in the [material registry](material-registry.md#thermal-settings).
 
+### Motion, turning and braking
+
+Creating a moving body, writing its `Velocity`, and applying a force that gives it the same velocity all require the same physical work from the same starting state. The operation log shows kinetic energy gained in joules, the impulse magnitude in N·s, and the cost of controlling that impulse. Laboratory settings default to 1 J per N·s of momentum change. This positive coefficient is an experimental magical cost. Executor efficiency and casting overhead determine the final ME debit.
+
+For a 2 kg sample at rest, each of these launches adds 9 J of kinetic energy and applies 6 N·s of impulse. The default motion work is 15 J.
+
+```text
+Create(Water,Mass=2,Velocity=Right*3)
+
+X=Create(Water,Mass=2)
+Modify(X.Velocity,Right*3)
+
+Y=Create(Water,Mass=2)
+Modify.ApplyForce(Y,Right*2,3)
+```
+
+Reversing that sample from 3 m/s right to 3 m/s left uses 12 N·s and leaves its kinetic energy unchanged. Stopping it takes 6 N·s and dissipates 9 J without crediting the caster. Coasting on the clock is free. Editing `Direction` sets facing. To turn the trajectory, edit `Velocity` or apply an impulse. `Modify.Move`, position edits, portal travel and angle edits preserve velocity. This world has no simulated gravity or angular velocity.
+
+Spell-driven motion requires positive mass and supports classical speeds up to 3,000,000 m/s. Nonzero sustained acceleration can be supplied by a sandbox scenario. For spell propulsion, use `Modify.ApplyForce` with a finite duration. The impulse is applied once, at cast time.
+
 ## Open research questions
 Final prices, training curves, time per recovery cycle, practical precision, binding authority, handoff authorization, global time reversal and causal paradoxes remain open. The simulator models local state and permits logical errors. Host execution limits bound browser work.
 
