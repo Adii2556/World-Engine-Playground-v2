@@ -22,6 +22,7 @@ export type Material = {
   MaterializationJPerKg?: number
   StabilizationWPerKg?: number
   ReconstructionJPerKg?: number
+  ReconstructionInputs?: Record<string, number>
   TemporaryStrengthFactor?: number
   PhenomenonJPerM2?: number
   PhenomenonTemperatureExponent?: number
@@ -32,6 +33,7 @@ export type Material = {
 
 export const DEFAULT_MATERIALIZATION_J_PER_KG = 5_000
 export const DEFAULT_STABILIZATION_W_PER_KG = 5
+export const DEFAULT_RECONSTRUCTION_J_PER_KG = 1_000
 
 // Volume-equivalent cuboids for the playground's reference objects.
 function referenceSword(density: number, height: number, initialME: number, upkeepMEPerSecond: number) {
@@ -51,7 +53,7 @@ const matter = {
   kind: 'matter',
   MaterializationJPerKg: DEFAULT_MATERIALIZATION_J_PER_KG,
   StabilizationWPerKg: DEFAULT_STABILIZATION_W_PER_KG,
-  ReconstructionJPerKg: 1_000,
+  ReconstructionJPerKg: DEFAULT_RECONSTRUCTION_J_PER_KG,
   TemporaryStrengthFactor: 0.775,
   CoolingWorkRatio: thermalDefaults.CoolingWorkRatio,
 }
@@ -150,6 +152,21 @@ function validateMaterial(name: string, m: Material) {
     finite(m.TemporaryStrengthFactor, name + ' TemporaryStrengthFactor', 0.75, 0.8)
 }
 
+export function validateReconstructionInputs(name: string, material: Material, registry: Record<string, Material>) {
+  const recipe = material.ReconstructionInputs
+  if (recipe === undefined) return
+  if (!recipe || typeof recipe !== 'object' || Array.isArray(recipe) || material.kind !== 'matter')
+    throw Error('Invalid reconstruction recipe for ' + name + '.')
+  let total = 0
+  for (const [ingredient, fraction] of Object.entries(recipe)) {
+    if (ingredient === name || !Object.hasOwn(registry, ingredient) || registry[ingredient].kind !== 'matter' ||
+        registry[ingredient].ReconstructionInputs !== undefined)
+      throw Error('Invalid reconstruction ingredient ' + ingredient + ' for ' + name + '.')
+    total += finite(fraction, ingredient + ' mass fraction', Number.MIN_VALUE, 1)
+  }
+  if (Math.abs(total - 1) > 8 * Number.EPSILON) throw Error('Reconstruction mass fractions must sum to one.')
+}
+
 export function validateMaterials(registry: Record<string, Material>, version: number | undefined) {
   if (version !== undefined && ![1, 2, 3].includes(version)) throw Error('Unsupported material registry version.')
   if (!registry || typeof registry !== 'object' || Array.isArray(registry)) throw Error('Invalid material registry.')
@@ -177,5 +194,6 @@ export function validateMaterials(registry: Record<string, Material>, version: n
       if (!Object.hasOwn(result, name)) result[name] = { ...defaults[name] }
     }
   }
+  for (const [name, material] of Object.entries(result)) validateReconstructionInputs(name, material, result)
   return result
 }

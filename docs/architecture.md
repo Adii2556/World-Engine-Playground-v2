@@ -51,6 +51,12 @@ Base mass is the entity mass less any temporary additions. A spell that grows a 
 
 Worlds marked `provenanceVersion: 1` validate ordinary matter origins, supplier identities and addition masses on load. Older unmarked matter receives the `legacy` origin because its creator cannot be recovered. Scenario import, reset baselines and workspace reload use the same migration.
 
+### Atomic reconstruction
+
+`Create` with `RawMaterials` resolves the requested body first. The planner checks every supplied identity, computes withdrawals from permanent mass, sizes each leftover at its original density, and quotes assembly and state changes. The interpreter checks the executor's reserve and output before applying the exchange. A stale withdrawal or identity fails before insertion. Once committed, the receipt and output provenance list the identity, material and kilograms taken from each source. Those historical quantities describe the original exchange even after the output is resized.
+
+Reconstruction leaves all supplier-owned additions on the donor. Partially consumed stock keeps its identity and links. Exhausted stock uses ordinary entity removal, including portal cleanup. A later temporal restoration of consumed kilograms is a spell-funded mass gain with temporary provenance. The output's reconstructed origin and input record survive save/load and stay outside copyable blueprint properties. The supported compatibility rules and pricing are in the [material registry](material-registry.md#permanent-reconstruction-recipes).
+
 ### World-clock stabilization
 
 Each positive world-clock advance reads the current mass, provenance and material coefficients. Each supplier covers its own share at its current efficiency. Stored-energy executors use their own pool through the same mechanism as living executors. Replenishment accrues concurrently with draw and is capped by storage capacity. The output limit is the supplier's output scaled by condition and stability. Casts, transfers and stabilization share the same per-second output meter.

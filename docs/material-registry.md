@@ -51,6 +51,14 @@ At full supplier efficiency the Wood reference requires **0.05 ME/s** (250 W), a
 
 The inspector's **Stabilization supplied** is the cumulative world-clock expenditure by the selected executor. Replenishment and the one-time casting fee have separate accounting. Stepping or playing the world clock advances upkeep after a cast finishes. Pausing the clock suspends both motion and upkeep.
 
+## Permanent reconstruction recipes
+
+`ReconstructionJPerKg` sets the assembly work per kilogram of finished matter. The general default is 1,000 J/kg. A stationary 0.25 kg Water sample reconstructed at its current temperature needs 250 J (0.05 ME at full efficiency) plus casting overhead. Conditioning and motion changes are computed separately for each consumed portion using its source material, temperature and velocity. The ordinary placement rules apply to the new entity.
+
+Every ordinary material accepts permanent stock of its own material name. An optional `ReconstructionInputs` object can also specify ingredient materials by mass fraction. For example, a configured `Composite` with `{"Ground":0.75,"Wood":0.25}` needs 1.5 kg of Ground and 0.5 kg of Wood to make 2 kg. Matching Composite stock is used first. The fractions apply to the remaining mass. Leftover ingredients keep their identities and physical state.
+
+Recipes name registered ordinary materials without recipes of their own. Fractions must be positive and sum to one within floating-point precision. Compatibility is a registry rule at material granularity. The engine does not infer substitutions, chemical reactions or elemental transmutations.
+
 ## Thermal settings
 
 The inclusive `MinTemperatureC` and `MaxTemperatureC` bounds define the range supported by each simulation profile. They are configurable modeling limits. Older settings that omit them inherit the matching shipped material's range. Other profiles default to −100…400 °C. The engine accepts configured bounds within −273.15…4,000 °C.

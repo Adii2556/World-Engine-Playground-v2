@@ -1,0 +1,26 @@
+import { expect, test } from '@playwright/test'
+
+test('previews and reconstructs permanent stock, then resumes with the leftover and zero upkeep', async ({ page }) => {
+  await page.goto(new URL('../../dist/index.html', import.meta.url).href)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.getByLabel('Spell source').fill('S=Observe.Detect(Name="Water sample").First\nCreate(Water,Name="Rebuilt",Mass=0.25,RawMaterials=[S])')
+  await button('Estimate spell cost').click()
+  const preview = JSON.parse((await page.locator('.log.estimate pre').last().textContent())!)
+  expect(preview.physicalJ).toBe(250)
+  await expect(page.locator('#entity-count')).toHaveText('4')
+  await button('Run').click()
+  await expect(page.locator('#runtime-state')).toHaveText('Completed')
+  const receipt = JSON.parse((await page.locator('.log.operation pre').last().textContent())!)
+  expect(receipt).toMatchObject({ componentsJ: { reconstruction: 250 }, physicalJ: preview.physicalJ,
+    reconstructionInputs: [{ id: 'ENT-003', material: 'Water', massKg: 0.25 }] })
+  await button('Save').click()
+  await page.reload()
+  await button('Step clock').click()
+  await page.getByLabel('Selected entity').selectOption({ label: 'Rebuilt' })
+  await expect(page.locator('#inspector')).toContainText('reconstructed')
+  await button('Save').click()
+  const w = await page.evaluate(() => JSON.parse(localStorage.getItem('world-engine.workspace.v2')!).world)
+  expect(w.entities['ENT-003'].Mass).toBe(0.75)
+  expect(w.entities['ENT-005'].Mass).toBe(0.25)
+  expect(w.stabilizationPaid?.[w.executor] ?? 0).toBe(0)
+})

@@ -119,6 +119,19 @@ Reversing that sample from 3 m/s right to 3 m/s left uses 12 N·s and leaves its
 
 Spell-driven motion requires positive mass and supports classical speeds up to 3,000,000 m/s. Nonzero sustained acceleration can be supplied by a sandbox scenario. For spell propulsion, use `Modify.ApplyForce` with a finite duration. The impulse is applied once, at cast time.
 
+### Permanent reconstruction
+
+Pass a nonempty list of entity references as `RawMaterials` to reconstruct permanent matter. This spell uses 0.25 kg from the Elemental laboratory's 1 kg Water sample. The remaining 0.75 kg keeps its identity, temperature, velocity and density.
+
+```text
+stock = Observe.Detect(Name="Water sample").First
+piece = Create(Water, Mass=0.25, RawMaterials=[stock])
+```
+
+A scanned or imported blueprint can supply the output shape and physical defaults. The raw entities supply the mass. For each material, withdrawals follow the order of references in the list. Fully consumed entities disappear. World-origin and reconstructed stock are eligible, including their permanent portion after a spell adds temporary mass. Temporary, unknown legacy and energy-bearing stock cannot fund reconstruction. Each source identity may appear once.
+
+The reconstructed base has zero stabilization cost and can be used as stock again. Later spell-grown kilograms retain their temporary suppliers. A shortage of ingredients or energy leaves the inputs, identity counter and balances at their values immediately before `Create`. Earlier successful operations, including observation, keep their effects and fees.
+
 ### Stabilization
 
 Ordinary matter created by a spell draws ongoing energy from its recorded supplier. World and legacy matter incur upkeep only on kilograms added by spells. Local time effects leave the world-clock obligation in force. A crystal or storage entity can supply its own creations when explicitly chosen as executor. Executor handoff, stopping a cast and withdrawing from a running spell preserve its completed creations and their suppliers.

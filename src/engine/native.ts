@@ -21,7 +21,8 @@ import type { PhysicalWork } from './costs'
 import { physicalChange } from './physical'
 import { checkSpellAcceleration, motionChange } from './motion'
 import { thermalChange } from './thermal'
-import { resizeProvenance } from '../world/provenance'
+import { resizeProvenance, type ReconstructionInput } from '../world/provenance'
+import { prepareReconstruction } from './reconstruction'
 import { prepareSupplyLoss } from '../world/stabilization'
 export type Args = Record<string, any>
 export type Action = {
@@ -32,6 +33,7 @@ export type Action = {
   complexity?: number
   workJ?: PhysicalWork
   heatRemovedJ?: number
+  reconstructionInputs?: ReconstructionInput[]
   motion?: ReturnType<typeof motionChange>
   transfer?: { sent: number; delivered: number; recipient: Entity }
   target?: string
@@ -168,7 +170,6 @@ export function prepare(
       if (a[p] !== undefined) finite(a[p], p, 0)
     const proposed = proposeEntity(w, a.Name ?? bp?.Name ?? mat, mat, pos, material, body)
     if (bp) Object.assign(proposed, physical(bp))
-    if (proposed.kind === 'matter') proposed.provenance = { origin: 'temporary', supplier: self.Identity }
     Object.assign(proposed, {
       Name: a.Name ?? bp?.Name ?? mat,
       Temperature: temp,
@@ -180,10 +181,13 @@ export function prepare(
       Pressure: a.Pressure ?? proposed.Pressure,
       Angle: a.Angle ?? proposed.Angle,
     })
+    const complexity = Object.keys(a).length
+    if (a.RawMaterials !== undefined) return { ...prepareReconstruction(proposed, a.RawMaterials, ctx), complexity }
+    if (proposed.kind === 'matter') proposed.provenance = { origin: 'temporary', supplier: self.Identity }
     return {
       quantity: proposed.Mass,
       ...physicalChange(undefined, proposed, ctx.materials, bp?.Temperature ?? def.Temperature),
-      complexity: Object.keys(a).length,
+      complexity,
       apply: () => ref(insertEntity(w, proposed).Identity),
     }
   }

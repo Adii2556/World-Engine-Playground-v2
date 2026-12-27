@@ -1,7 +1,9 @@
 import type { Entity, World } from './model'
 import { finite } from './units'
 
-type Origin = { origin: 'world' | 'legacy' } | { origin: 'temporary'; supplier: string }
+export type ReconstructionInput = { id: string; material: string; massKg: number }
+type Origin = { origin: 'world' | 'legacy' } | { origin: 'temporary'; supplier: string } |
+  { origin: 'reconstructed'; inputs: ReconstructionInput[] }
 type Addition = { supplier: string; massKg: number }
 // The base origin owns the mass left after all additions are accounted for.
 export type MatterProvenance = Origin & { additions?: Addition[] }
@@ -40,8 +42,19 @@ export function validateProvenance(w: World, e: Entity, mass: number): MatterPro
     return
   }
   if (source === undefined && w.provenanceVersion === undefined) return { origin: 'legacy' }
-  if (!source || !['world', 'legacy', 'temporary'].includes(source.origin))
+  if (!source || !['world', 'legacy', 'temporary', 'reconstructed'].includes(source.origin))
     throw Error('Invalid material origin.')
+  if (source.origin === 'reconstructed') {
+    if (!Array.isArray(source.inputs) || !source.inputs.length) throw Error('Missing reconstruction inputs.')
+    const seen = new Set<string>()
+    for (const input of source.inputs) {
+      if (!input || typeof input.id !== 'string' || !/^ENT-\d+$/.test(input.id) ||
+          Number(input.id.slice(4)) >= Number(e.Identity.slice(4)) || seen.has(input.id) ||
+          typeof input.material !== 'string' || !input.material.trim()) throw Error('Invalid reconstruction input.')
+      finite(input.massKg, 'Reconstructed input mass', Number.MIN_VALUE)
+      seen.add(input.id)
+    }
+  }
   const suppliers = new Set<string>()
   function checkSupplier(id: string) {
     const n = typeof id === 'string' ? Number(id.slice(4)) : NaN

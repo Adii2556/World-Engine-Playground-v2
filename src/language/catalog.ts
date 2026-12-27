@@ -67,7 +67,8 @@ export type Signature = { params: Param[]; result: string; doc: string }
 const sig = (spec: string, result: string, doc: string): Signature => ({
   params: spec
     ? spec.split(' ').map((s) => {
-        const [name, type] = s.split(':')
+        const separator = s.indexOf(':')
+        const name = s.slice(0, separator), type = s.slice(separator + 1)
         return {
           name: name.replace('?', ''),
           optional: name.includes('?'),
@@ -79,7 +80,7 @@ const sig = (spec: string, result: string, doc: string): Signature => ({
   doc,
 })
 const createArgs =
-  'Source:Source Quantity?:Number Mass?:Number Name?:String Position?:Vector Geometry?:Geometry Radius?:Number Diameter?:Number Temperature?:Number Velocity?:Vector Acceleration?:Vector Speed?:Number Direction?:Vector Density?:Number Pressure?:Number Angle?:Number Precision?:Number Duration?:Number'
+  'Source:Source Quantity?:Number Mass?:Number Name?:String Position?:Vector Geometry?:Geometry Radius?:Number Diameter?:Number Temperature?:Number Velocity?:Vector Acceleration?:Vector Speed?:Number Direction?:Vector Density?:Number Pressure?:Number Angle?:Number Precision?:Number Duration?:Number RawMaterials?:List:Entity'
 export const helpers: Record<string, Signature> = {
   Abs: sig('Value:Number', 'Number', 'Absolute value.'),
   Min: sig('A:Number B:Number', 'Number', 'Smaller of two numbers.'),
@@ -115,7 +116,7 @@ export const signatures: Record<string, Signature> = {
   Create: sig(
     createArgs,
     'Entity',
-    'Instantiate a material or scanned blueprint with a fresh identity.',
+    'Create from a material or blueprint. Supply RawMaterials to reconstruct permanent matter from compatible stock.',
   ),
   Destroy: sig('Target:Entity', 'Void', 'Remove an entity from the world.'),
   Modify: sig(

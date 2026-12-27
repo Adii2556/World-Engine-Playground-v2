@@ -17,7 +17,8 @@ export function prepareSupplyLoss(w: World, e: Entity, supplier: string) {
   if (source.origin === 'temporary') return () => removeEntity(w, e.Identity)
   const body = resolveBody(e.kind, e, { Mass: Math.max(0, e.Mass - share!.massKg) })
   const kept = source.additions!.filter(s => s !== share)
-  const provenance = kept.length ? { ...source, additions: kept } : { origin: source.origin }
+  const { additions, ...base } = source
+  const provenance = kept.length ? { ...base, additions: kept } : base
   return () => { Object.assign(e, body, { provenance }) }
 }
 
