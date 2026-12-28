@@ -9,25 +9,31 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "test:browser": "playwright test",
-    "benchmark": "vite-node scripts/benchmark.ts"
+    "benchmark": "vite-node scripts/benchmark.ts",
+    "sandbox:dev": "vite --config sandbox/vite.config.ts",
+    "sandbox:build": "tsc --noEmit -p sandbox/tsconfig.json && vite build --config sandbox/vite.config.ts",
+    "sandbox:preview": "vite preview --config sandbox/vite.config.ts",
+    "sandbox:test": "playwright test --config sandbox/playwright.config.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.0",
     "@codemirror/commands": "^6.8.0",
     "@codemirror/language": "^6.10.0",
+    "@codemirror/lint": "^6.8.0",
     "@codemirror/search": "^6.5.0",
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.36.0",
-    "@codemirror/lint": "^6.8.0",
+    "@dimforge/rapier3d-compat": "0.21.0",
     "@lezer/highlight": "^1.2.1",
-    "lucide": "^0.563.0"
+    "lucide": "^0.563.0",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.54.0",
+    "@types/node": "^24.0.0",
+    "@types/three": "0.188.0",
     "typescript": "~5.9.3",
     "vite": "^7.2.0",
-    "vitest": "^3.2.4",
-    "@types/node": "^24.0.0"
+    "vitest": "^3.2.4"
   }
 }
-

@@ -1,0 +1,8 @@
+:root { font: 16px/1.5 system-ui, sans-serif; color: #e7eee9; background: #17221e; }
+body { margin: 28px; }
+main { max-width: 740px; margin: auto; }
+h1 { font-size: 1.45rem; }
+#scene canvas { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+#status[data-result="pass"] { color: #a4d9a4; }
+#status[data-result="fail"] { color: #ffb4a0; }
+pre { overflow-wrap: anywhere; white-space: pre-wrap; font-size: .85rem; }
