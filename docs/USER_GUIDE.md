@@ -40,7 +40,7 @@ To add the last scenario, open **Manage scenarios**, choose **Import scenario**,
 |---|---|
 | Explorer / Filter spells | Browse built-in and custom spells; search the collection. Built-in spells with a scenario may switch the active laboratory when opened. |
 | New spell / editor tabs | Open editable programs, switch among drafts, use editor options for undo, redo, font size, imports and exports. |
-| Load Spell | Search saved and built-in spells by name or code; review the short preview and select an entry. A warning offers cancellation if drafts have unsaved changes. Loading a saved version can replace its draft; another open tab's edits remain available. |
+| Load Spell | Beside Save in the toolbar above the editor. Search saved and built-in spells by name or code; review the short preview and select an entry. A warning offers cancellation if drafts have unsaved changes. Loading a saved version can replace its draft; another open tab's edits remain available. |
 | Compile / Run | Compile validates the program; Run starts or resumes execution. Loading source does not run it. |
 | Pause / Step | Pause suspends casts and the clock. Step executes one interpreter instruction in the selected process. |
 | Stop / Withdraw / Unbind | Request voluntary termination; binding can prevent it. Unbind executes a separate paid native operation. |

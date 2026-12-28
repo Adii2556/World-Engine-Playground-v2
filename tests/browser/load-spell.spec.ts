@@ -1,6 +1,29 @@
 import { expect, test } from '@playwright/test'
 
-const url = new URL('../../dist/index.html', import.meta.url).href
+const url = process.env.WEP_TEST_URL ?? new URL('../../dist/index.html', import.meta.url).href
+
+test('keeps labeled Save and Load Spell buttons adjacent and fully visible on desktop, tablet and mobile', async ({ page }) => {
+  await page.goto(url)
+  const storage = page.getByRole('group', { name: 'Spell storage' })
+  const save = storage.getByRole('button', { name: 'Save', exact: true })
+  const load = storage.getByRole('button', { name: 'Load Spell', exact: true })
+  for (const width of [1440, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(save.locator('span')).toBeVisible()
+    await expect(load.locator('span')).toBeVisible()
+    await expect(save).toBeInViewport({ ratio: 1 })
+    await expect(load).toBeInViewport({ ratio: 1 })
+    const saveBox = (await save.boundingBox())!
+    const loadBox = (await load.boundingBox())!
+    expect(loadBox.y).toBeCloseTo(saveBox.y)
+    expect(loadBox.x - saveBox.x - saveBox.width).toBeGreaterThanOrEqual(0)
+    expect(loadBox.x - saveBox.x - saveBox.width).toBeLessThan(10)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await load.click()
+    await expect(page.getByRole('dialog').getByLabel('Search spells')).toBeVisible()
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+  }
+})
 
 test('searches saved spells with previews and loads source without running or resetting the world', async ({ page }) => {
   await page.goto(url)
