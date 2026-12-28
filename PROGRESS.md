@@ -1,5 +1,7 @@
 # World Engine Playground V2
 
+Developer implementation and release record.
+
 Latest verified milestone: M16, released from `overhaul/physical-energy` to `main` at application commit `4faea07ffe184b45e145501880cb5a5bb7d8ff0c`. [Vercel production](https://world-engine-playground-v2.vercel.app/) is Ready. The M16 regression passed 325 unit tests (26 final conservation, balance and extreme-input cases), 30 browser tests and the production build. All six benchmark workloads and balance references completed. Subsequent fixes expanded verification to 328 unit tests and 31 browser tests, with all 31 passing on the live production website. See [final verification and M0 comparison](docs/verification.md#milestone-16-final-overhaul).
 
 ## Post-overhaul deployment audit
@@ -9,6 +11,13 @@ Latest verified milestone: M16, released from `overhaul/physical-energy` to `mai
 - Final local regression passed 328 unit tests, 31 browser tests, type checking and the production build. The complete cheatsheet re-executed 305 examples and programming patterns. [Deployment and feature audit](docs/deployment-audit.md) records the pre-release comparison and remaining model boundaries.
 - Production release verification passed all three targeted Load Spell browser cases and all 31 full browser regression cases against the live website. Tests covered responsive Save/Load visibility, Save → refresh → load, saved and built-in spell search and preview, draft protection, loading without execution, legacy save migration, physical energy accounting, matter reconstruction, collisions, biological boundaries, reinforcement, spacetime upkeep and other UI workflows.
 - Production deployment `dpl_9m4tATREoSaWtMrsvucVVv845VBe` was confirmed Ready on `main` at the verified application commit. The local and remote development and production branches matched at release.
+
+## Independent post-release audit (local development branch)
+
+- Audited the original checked-in M0–M16 plan from `79deb00`. The [requirement-by-requirement developer matrix](docs/developer/milestone-verification-matrix.md) records source evidence, independently reproduced defects, corrections, actual test results, and the remaining physical-model boundaries.
+- Corrected loss of temporary supplier shares at extreme mass precision, invalid imported storage residuals and unusable saved clock values. Player-facing documentation was also corrected, with internal instructions retained only in developer records.
+- All 340 unit/integration cases (including 12 independent audit regressions), all 31 local browser cases, 305 public/internal executable examples and patterns, production build, and all six performance workloads passed. [Audit benchmark](docs/developer/audit-benchmark.json) is separate from the historical M16 measurement.
+- These corrections exist on the local `audit/milestones-0-16` branch. No production change or remote push was made for this audit.
 
 ## Completed milestones
 

@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-28T18:10:24.898Z",
+  "platform": "win32 x64",
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+  "node": "v24.22.1",
+  "browser": "159.0.8154.113",
+  "parser": {
+    "samples": 150,
+    "medianMs": 0.008759999999983847,
+    "p95Ms": 0.025270000000000438
+  },
+  "compiler": {
+    "samples": 150,
+    "medianMs": 0.01659999999997126,
+    "p95Ms": 0.04503999999997177
+  },
+  "interpreter": {
+    "samples": 150,
+    "medianMs": 0.0839799999999741,
+    "p95Ms": 0.175
+  },
+  "concurrentSurvey": {
+    "samples": 100,
+    "medianMs": 0.4249666666666296,
+    "p95Ms": 0.7547333333333578
+  },
+  "viewport": [
+    {
+      "entities": 4,
+      "samples": 60,
+      "medianMs": 2.1000000000931323,
+      "p95Ms": 2.8999999999068677
+    },
+    {
+      "entities": 64,
+      "samples": 60,
+      "medianMs": 5.5,
+      "p95Ms": 7
+    }
+  ],
+  "balance": {
+    "fire": [
+      {
+        "source": "F=Create(Fire,Radius=0.2)\nModify(F.Velocity,Forward*20)",
+        "state": "finished",
+        "reason": "Execution complete.",
+        "feeME": 2.477054824574367,
+        "workJ": {
+          "phenomenon": 2513.2741228718346,
+          "kinetic": 20,
+          "momentumControl": 2
+        }
+      },
+      {
+        "source": "Create(Fire,Radius=0.2,Velocity=Forward*20)",
+        "state": "finished",
+        "reason": "Execution complete.",
+        "feeME": 2.082054824574367,
+        "workJ": {
+          "phenomenon": 2513.2741228718346,
+          "kinetic": 20,
+          "momentumControl": 2
+        }
+      },
+      {
+        "source": "Create(Fire,Radius=2,Velocity=Forward*200)",
+        "state": "finished",
+        "reason": "Execution complete.",
+        "feeME": 52.244482457436696,
+        "workJ": {
+          "phenomenon": 251327.41228718346,
+          "kinetic": 2000,
+          "momentumControl": 20
+        }
+      },
+      {
+        "source": "Create(Fire,Radius=0.2,Temperature=600,Velocity=Forward*20)",
+        "state": "finished",
+        "reason": "Execution complete.",
+        "feeME": 2.082054824574367,
+        "workJ": {
+          "phenomenon": 2513.2741228718346,
+          "kinetic": 20,
+          "momentumControl": 2
+        }
+      },
+      {
+        "source": "Create(Fire,Radius=0.2,Temperature=20000000000,Velocity=Forward*20)",
+        "state": "failed",
+        "reason": "Unsupported physical state for Fire. Temperature must be within 200 to 2500 °C.",
+        "feeME": 0,
+        "workJ": {}
+      }
+    ],
+    "materials": [
+      {
+        "name": "Wood",
+        "massKg": 0.48000000000000004,
+        "materializationME": 10,
+        "createFeeME": 11.6,
+        "totalCastME": 11.776,
+        "upkeepMEPerSecond": 0.049999999999999996
+      },
+      {
+        "name": "Iron",
+        "massKg": 1.574,
+        "materializationME": 60,
+        "createFeeME": 61.6,
+        "totalCastME": 61.776,
+        "upkeepMEPerSecond": 0.5
+      }
+    ],
+    "loads": [
+      {
+        "forceN": 100,
+        "state": "finished",
+        "setupRequiredME": 0.447,
+        "setupPaidME": 0.447,
+        "workJ": 10
+      },
+      {
+        "forceN": 10000,
+        "state": "finished",
+        "setupRequiredME": 0.645,
+        "setupPaidME": 0.645,
+        "workJ": 1000
+      },
+      {
+        "forceN": 1000000,
+        "state": "finished",
+        "setupRequiredME": 20.445,
+        "setupPaidME": 20.445,
+        "workJ": 100000
+      },
+      {
+        "forceN": 10000000,
+        "state": "failed",
+        "setupRequiredME": 200.445,
+        "setupPaidME": 0,
+        "workJ": 1000000
+      }
+    ]
+  }
+}
