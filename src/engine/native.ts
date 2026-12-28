@@ -33,6 +33,9 @@ import { bodyTask, controlTask, creationTask, propertyTask, vectorChannels } fro
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
+  // A prepared body state lets a host validate its physical representation
+  // before the normal runtime charges or applies the operation.
+  proposedEntity?: Entity
   magnitude?: number
   quantity?: number
   resistance?: number
@@ -181,6 +184,7 @@ function prepareAction(
     const impulse = a.Force.v.map((n: number) => finite(n * seconds, 'Impulse')) as Vec
     const velocity = point(e.Velocity, impulse, (v, j) => finite(v + j / e.Mass, 'Velocity'))
     return {
+      proposedEntity: { ...e, Velocity: velocity },
       quantity: e.Mass,
       ...controlTask(vectorChannels(e.Velocity, velocity)),
       motion: motionChange(e, { Mass: e.Mass, Velocity: velocity }),
@@ -261,6 +265,7 @@ function prepareAction(
     }
     if (proposed.kind === 'matter' || proposed.kind === 'projection') proposed.provenance = { origin: 'temporary', supplier: self.Identity }
     return {
+      proposedEntity: proposed,
       quantity: proposed.Mass,
       ...physicalChange(undefined, proposed, ctx.materials, bp?.Temperature ?? def.Temperature),
       ...creationTask(proposed, defaultPosition, def.Temperature, def.Density),
@@ -297,6 +302,7 @@ function prepareAction(
     checkLivingGrowth(e, body.Mass)
     const provenance = resizeProvenance(e, body.Mass, self.Identity)
     return {
+      proposedEntity: { ...e, ...body, provenance },
       target: e.Identity,
       ...bodyTask(e, body),
       quantity: e.kind === 'matter' || e.kind === 'projection' ? Math.max(0, body.Mass - e.Mass) : e.Mass,
@@ -335,6 +341,7 @@ function prepareAction(
         key === 'Condition' ? 1 : Infinity,
       )
     return {
+      proposedEntity: { ...e, [key]: v },
       target: e.Identity,
       ...propertyTask(e, key, v),
       ...thermal,
@@ -373,6 +380,7 @@ function prepareAction(
           ? { Angle: finite(e.Angle + a.Angle, 'Angle') }
           : { bound: name === 'Modify.Bind' }
     return {
+      proposedEntity: { ...e, ...update },
       target: e.Identity,
       quantity: e.Mass,
       ...('Position' in update ? controlTask(vectorChannels(e.Position, update.Position!)) :

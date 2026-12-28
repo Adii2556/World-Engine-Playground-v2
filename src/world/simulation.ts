@@ -5,11 +5,18 @@ import { defaultSettings, type Settings } from '../engine/costs'
 import { planStabilization, prepareSupplyLoss, prepareStabilizationLedger, type SupplyLoss } from './stabilization'
 import { firstCollision, pruneContacts, resolveCollision, type Impact } from './collision'
 import { endEffect } from './spacetime'
+export type ExternalPhysics = {
+  /** Advance exactly this supplied world-clock interval using the host's solver. */
+  step: (elapsed: number) => void
+  /** Reconcile removals or supply changes before another physical step. */
+  onSupplyLoss?: (loss: SupplyLoss) => void
+}
 export function advance(
   w: World,
   dt: number,
   settings: Settings = w.rules ?? defaultSettings,
   onImpact?: (impact: Impact) => void,
+  externalPhysics?: ExternalPhysics,
 ) {
   finite(dt, 'Time step', 0)
   const losses: SupplyLoss[] = []
@@ -21,12 +28,12 @@ export function advance(
   if (end <= w.time) throw Error('Time step is below simulation clock precision.')
   const remainder = sum.remainder + (sum.value - end)
   let impacts = 0
-  pruneContacts(w, settings.materials)
+  if (!externalPhysics) pruneContacts(w, settings.materials)
   while (w.time < end) {
     const plan = planStabilization(w, settings)
     const deadline = w.time + plan.duration
     const horizon = Math.min(end, deadline)
-    let hit = horizon > w.time ? firstCollision(w, settings.materials, horizon - w.time) : undefined
+    let hit = !externalPhysics && horizon > w.time ? firstCollision(w, settings.materials, horizon - w.time) : undefined
     const next = hit ? Math.min(horizon, w.time + hit.time) : horizon
     if (hit && hit.time > 0 && next === w.time) throw Error('Collision time is below simulation clock precision.')
     if (next > w.time) {
@@ -37,17 +44,19 @@ export function advance(
           draws.set(supplier, finite((draws.get(supplier) ?? 0) + rate, 'Total maintenance rate', 0))
       const balances = prepareRecovery(w, elapsed, settings.recoveryPeriod, settings.growthPerCycle, draws)
       const ledger = prepareStabilizationLedger(w, next, plan.draws, plan.extraDraws, plan.spacetimeDraws, draws)
-      move(w, elapsed)
+      if (externalPhysics) externalPhysics.step(elapsed)
+      else move(w, elapsed)
       balances()
       ledger()
       w.time = next
-      pruneContacts(w, settings.materials)
+      if (!externalPhysics) pruneContacts(w, settings.materials)
     }
     if (plan.loss && deadline <= next) {
       if (plan.loss.spacetime) endEffect(w, plan.loss.spacetime)
       else if (plan.loss.control) delete w.entities[plan.loss.target].reinforcement
       else prepareSupplyLoss(w, w.entities[plan.loss.target], plan.loss.supplier)()
       losses.push(plan.loss)
+      externalPhysics?.onSupplyLoss?.(plan.loss)
     }
     // Finish simultaneous contacts in stable pair order, including at the requested end time.
     for (let simultaneous = 0; hit; simultaneous++) {

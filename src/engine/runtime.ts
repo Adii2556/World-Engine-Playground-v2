@@ -108,6 +108,8 @@ export class Machine {
       policy?: Policy
       trace?: boolean
       rehearsal?: boolean
+      beforeNative?: (name: string, args: Args, machine: Machine) => void
+      validateAction?: (name: string, args: Args, action: Action, machine: Machine) => void
     } = {},
   ) {
     this.executorId = executor
@@ -361,6 +363,7 @@ export class Machine {
             break
           }
           const started = performance.now()
+          this.options.beforeNative?.(a.name, args, this)
           const action = prepare(
             a.name,
             args,
@@ -394,6 +397,7 @@ export class Machine {
               )
             },
           )
+          this.options.validateAction?.(a.name, args, action, this)
           const custom = this.options.charge?.(a.name, action, args, this)
           const payment = custom == null
             ? prepareCharge(a.name, action, args, this, this.options.policy ?? this.world.rules?.cost)

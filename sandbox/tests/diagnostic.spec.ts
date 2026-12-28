@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-test('production build renders WebGL, settles a rigid body and executes WEP offline', async ({ page }) => {
+test('the offline first-person field runs a real paid WEP rock spell', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/*', route => {
@@ -12,13 +12,26 @@ test('production build renders WebGL, settles a rigid body and executes WEP offl
   await page.goto('/')
   await expect(page.locator('#status')).toHaveAttribute('data-result', 'pass')
   await expect(page.locator('canvas')).toBeVisible()
-  const details = JSON.parse((await page.locator('#details').textContent())!)
-  expect(details.webgl).toContain('WebGL 2')
-  expect(details.drawCalls).toBeGreaterThanOrEqual(2)
-  expect(details.settledHeight).toBeCloseTo(0.5, 1)
-  expect(details.magicEnergySpent).toBeGreaterThan(0)
+  const webgl = await page.locator('#scene canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const gl = canvas.getContext('webgl2')
+    return gl?.getParameter(gl.VERSION)
+  })
+  expect(webgl).toContain('WebGL 2')
+  await expect(page.locator('#body-count')).toContainText('rocks')
+  await page.locator('#open-editor').click()
+  await expect(page.locator('#spell-panel')).toBeVisible()
+  await page.getByRole('button', { name: 'Compile', exact: true }).click()
+  await expect(page.locator('#editor-message')).toContainText('Compiled successfully')
+  await page.getByRole('button', { name: 'Cast spell', exact: true }).click()
+  await expect(page.locator('#cast-status')).toHaveAttribute('data-state', 'finished')
+  await expect(page.locator('#log')).toContainText('Modify.Move')
+  await expect(page.locator('#log')).toContainText('Modify.ApplyForce')
+  await expect(page.locator('#log')).toContainText(/output: \(2(?:\.0+)?[,)]/)
+  await expect.poll(() => page.locator('#energy-meter').evaluate(meter => (meter as HTMLProgressElement).value)).toBeLessThan(199)
+  const fee = await page.locator('#cast-fee').textContent()
+  expect(Number(fee?.match(/[\d.]+(?= ME)/)?.[0])).toBeGreaterThan(0)
   expect(errors).toEqual([])
-  console.log(JSON.stringify(details))
+  await page.screenshot({ path: 'test-results/sandbox-field-editor.png' })
 })
 
 test('prepared assets are served locally and have readable formats', async ({ page }) => {

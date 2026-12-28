@@ -1,0 +1,48 @@
+.spell-library {
+  display: grid;
+  flex: 0 0 auto;
+  width: 100%;
+  gap: 8px;
+}
+
+.spell-library-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.spell-library-actions button {
+  flex: 1 1 auto;
+}
+
+.spell-library-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.spell-library-slots label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.spell-library-slots select {
+  min-width: 0;
+}
+
+.spell-library-dirty,
+.spell-library-warning {
+  color: #ffd0a9;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.spell-library-hud {
+  margin-top: 7px;
+  color: #b5c7b5;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}

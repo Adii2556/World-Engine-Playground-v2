@@ -1,65 +1,28 @@
-# Skydive → Codex Phase C handover
+# Skydive to Codex: 3D sandbox handover
 
-Fill this in during the final five minutes of your 60-minute session. Preparation creates the fields below. Record actual observations and checkpoint the working implementation locally.
+Implemented on sandbox/3d-phase-a on 2026-12-28. This is a playable WEP integration. Checkpoint and final regression results appear below.
 
-## Session and checkpoint
+## Launch and controls
+From the repo root run `npm run sandbox:dev` and open http://127.0.0.1:5174. WASD, mouse, Space, Shift; E opens the editor, F casts, 1-4 cast slots, M mutes. Esc releases pointer lock. Original WEP: `npm run dev`.
 
-- Implementer:
-- Date / elapsed time:
-- Branch:
-- Baseline preparation commit:
-- Final implementation commit hash:
-- Working-tree status:
-- Exact launch / build / test commands:
+## Architecture and scope
+`sandbox/src/game-world.ts` bridges WEP and Rapier; `game-scene.ts` renders; `main.ts` handles UI and persistence. Rapier alone steps bodies; WEP compiler, Machine, costs, native operations, rules and clock remain authoritative.
+Physics is read before every instruction and committed WEP diffs reconcile once. External-clock hooks avoid duplicate stepping. WEP [x,y,z] maps to Rapier {x,y:z,z:-y}.
 
-## Completed milestones
+`chunk-stream.ts` streams deterministic flat terrain and varied rocks with stable IDs and modified/destroyed state. Independent unloaded bodies pause; spell references and supplied/linked entities stay pinned and receive WEP upkeep.
+Radius searches crossing the complete resident domain are rejected before payment. World/ME/archive snapshots auto-save locally every 10 seconds and on pagehide when idle; active VMs are not resumed. Spell library and four slots persist separately.
 
-| Priority / requirement | Status (pass / partial / pending) | Evidence / implementation path |
-|---|---|---|
-| P0 startup and world | | |
-| P0 player and physics | | |
-| P0 editor, real WEP runtime interaction and ME | | |
-| P0 stability, compile/runtime errors and original WEP | | |
-| P1 chunks / stable identities | | |
-| P1 save / edit / equip | | |
-| P1 detection / creation / lifetime / additional operations | | |
-| P1 effects / cancellation | | |
-| P2 additional functionality | | |
+## Implemented gameplay and operation scope
+First-person WASD, mouse look, sprint, jump, gravity and Rapier contacts; deterministic streaming, local persistent changes, editor with WEP compiler/runtime, errors/logs, bounded sliced execution and interruption. Spell library, four quick slots, particles and bounded audio pools are wired to real events.
+Supported: Observe/Search and Print, Modify.Move, velocity and ApplyForce, Create Ground and Water, Destroy, ReleaseStabilization, bounded Transform, Condition, ApplyLoad and TransferEnergy, plus Bind/Unbind. WEP validates costs and laws. Unsupported or out-of-domain operations are rejected before mutation/payment. Water is a cohesive rigid proxy, not fluid simulation; structural failure has no fracture visual.
 
-## Files changed
+## Verification and limitations
+Browser playtested movement, jump, contacts, editor, compilation errors, loop budget and interruption, movement/force acceptance spells, creation/release, destruction, transform, load, condition, transfer, spell slots and reload persistence.
+Early movement spell spent 4.280 ME; force printed (2,0,0) and spent 1.109 ME. Later builds were also played. Reduced-viewport RTX 3050 spot check showed 141-144 fps, not a sustained stress test.
+Full Vitest at 19:34: 35 files, 413 passed. Earlier original WEP browser regression 31/31 and sandbox browser 5/5 passed before later changes. Edge console showed a favicon 404; three messages were hidden. Production bundle is about 5.4 MB with a Vite chunk-size warning.
+Archive and visited-set memory grow with exploration; localStorage quota may disable autosave. Unloaded independent bodies pause, searches without radius cover only residents, and active casts do not resume. Audio cues are wired but not audited by ear.
+Execution slices at 160 instructions or about 3 ms per frame, capped at 20,000. Bound interruption follows WEP rules; previously committed operations remain on failure. HUD upkeep is cumulative stabilization, reinforcement and spacetime paid, not a rate.
 
-| File / directory | Purpose |
-|---|---|
-| | |
-
-## Tests
-
-| Test / command | Pass/fail/skipped | Actual result, failure or limitation |
-|---|---|---|
-| Sandbox build | | |
-| Sandbox browser tests | | |
-| Gameplay checks from ACCEPTANCE-TESTS.md | | |
-| Root Vitest / build / browser tests | | |
-| Performance sample | | |
-
-## Technical decisions
-
-- Physics and WEP clock integration:
-- Coordinate conventions and object ID lifecycle:
-- Supported / deferred WEP operations:
-- Game-specific limits, settings or compatibility decisions:
-
-## Known bugs and remaining work
-
-| Severity | Issue / unfinished function | Reproduction or remaining implementation |
-|---|---|---|
-| | | |
-
-## Exact instructions for Codex Phase C
-
-1. Starting file(s) and launch command:
-2. Reproduction spell(s) / steps:
-3. Highest priority remaining change:
-4. Follow-up testing / optimization targets:
-
-Leave the branch stable, record the final local commit, and report unresolved failures. Do not start new features during the final stabilization window or push/deploy.
+## Continuation
+Read START-HERE.md, WEP-INTEGRATION.md and ACCEPTANCE-TESTS.md. Run `npm test`, `npm run sandbox:build`, `npm run sandbox:test`, `npm run build`, and `npm run test:browser`. Reproduce manual spells before extending the bridge.
+Priorities: test long travel, quota failure, supply loss, active-cast streaming, rotated shapes and high velocities. Profile sustained play, improve UI/audio, and extend WEP laws with preflight guards and oracle tests. Never enable WEP physics alongside Rapier.
