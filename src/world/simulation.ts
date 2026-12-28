@@ -4,6 +4,7 @@ import { addWithRemainder } from './units'
 import { defaultSettings, type Settings } from '../engine/costs'
 import { planStabilization, prepareSupplyLoss, prepareStabilizationLedger, type SupplyLoss } from './stabilization'
 import { firstCollision, pruneContacts, resolveCollision, type Impact } from './collision'
+import { endEffect } from './spacetime'
 export function advance(
   w: World,
   dt: number,
@@ -31,10 +32,11 @@ export function advance(
     if (next > w.time) {
       const elapsed = next - w.time
       const draws = new Map(plan.draws)
-      for (const [supplier, rate] of plan.extraDraws)
-        draws.set(supplier, finite((draws.get(supplier) ?? 0) + rate, 'Total maintenance rate', 0))
+      for (const category of [plan.spacetimeDraws, plan.extraDraws])
+        for (const [supplier, rate] of category)
+          draws.set(supplier, finite((draws.get(supplier) ?? 0) + rate, 'Total maintenance rate', 0))
       const balances = prepareRecovery(w, elapsed, settings.recoveryPeriod, settings.growthPerCycle, draws)
-      const ledger = prepareStabilizationLedger(w, next, plan.draws, plan.extraDraws, draws)
+      const ledger = prepareStabilizationLedger(w, next, plan.draws, plan.extraDraws, plan.spacetimeDraws, draws)
       move(w, elapsed)
       balances()
       ledger()
@@ -42,7 +44,8 @@ export function advance(
       pruneContacts(w, settings.materials)
     }
     if (plan.loss && deadline <= next) {
-      if (plan.loss.control) delete w.entities[plan.loss.target].reinforcement
+      if (plan.loss.spacetime) endEffect(w, plan.loss.spacetime)
+      else if (plan.loss.control) delete w.entities[plan.loss.target].reinforcement
       else prepareSupplyLoss(w, w.entities[plan.loss.target], plan.loss.supplier)()
       losses.push(plan.loss)
     }
@@ -90,7 +93,7 @@ function move(w: World, dt: number) {
           pos = point(
             ends[1 - entry].Position,
             point(pos, ends[entry].Position, (a, b) => a - b),
-            (a, b) => a + b,
+            (a, b) => finite(a + b, 'Portal exit position'),
           )
           break
         }

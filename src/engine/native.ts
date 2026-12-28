@@ -14,10 +14,11 @@ import {
   type Material,
   type Vec,
   type Entity,
+  type EffectSupply,
 } from '../world/model'
 import { writable } from '../language/catalog'
 import { defaultBody, massFromQuantity, measure, resolveBody } from '../world/geometry'
-import type { PhysicalWork } from './costs'
+import type { PhysicalWork, Policy } from './costs'
 import { physicalChange } from './physical'
 import { checkSpellAcceleration, motionChange } from './motion'
 import { thermalChange } from './thermal'
@@ -40,6 +41,7 @@ export type Action = {
   information?: InformationWork
   discoveryRequired?: boolean
   workJ?: PhysicalWork
+  spacetimeSupply?: EffectSupply
   heatRemovedJ?: number
   reconstructionInputs?: ReconstructionInput[]
   incorporation?: Incorporation
@@ -52,6 +54,7 @@ export type Context = {
   world: World
   self: Entity
   materials: Record<string, Material>
+  policy?: Policy
 }
 export type Extension = (
   name: string,
@@ -72,7 +75,11 @@ export function prepare(
     if ((e.provenance?.origin === 'temporary' && e.provenance.supplier === ctx.self.Identity) ||
         e.provenance?.additions?.some(share => share.supplier === ctx.self.Identity)) obligations++
     if (e.reinforcement?.supplier === ctx.self.Identity) obligations++
+    for (const supply of Object.values(e.spacetime ?? {}))
+      if (supply.supplier === ctx.self.Identity) obligations++
   }
+  for (const link of ctx.world.links)
+    if (link.supply?.supplier === ctx.self.Identity) obligations++
   return { ...action, complexity: (action.complexity ?? 1) + 0.25 * Math.log2(1 + obligations) }
 }
 function prepareAction(

@@ -367,6 +367,7 @@ export class Machine {
               world: this.world,
               self: entity(this.world, this.executor),
               materials: this.options.materials ?? this.world.rules?.materials ?? defaults,
+              policy: this.options.policy ?? this.world.rules?.cost,
             },
             (n, a, c) => {
               if (n === 'Modify.ReassignExecutor') {

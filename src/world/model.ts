@@ -21,6 +21,9 @@ export type Pool = {
   Efficiency: number
   Stability: number
 }
+export type EffectSupply = { supplier: string; powerW: number }
+export type LocalEffect = 'scale' | 'isolation' | 'time'
+export type Portal = { a: string; b: string; supply?: EffectSupply }
 export type Entity = {
   Identity: string
   Name: string
@@ -42,6 +45,7 @@ export type Entity = {
   Energy?: Pool
   discipline?: { mastery: number; control: number }
   reinforcement?: { supplier: string; powerMEPerSecond: number }
+  spacetime?: Partial<Record<LocalEffect, EffectSupply>>
   // The unrounded fraction of the last clock balance, in ME.
   stabilizationCarry?: { balance: number; remainder: number }
   provenance?: MatterProvenance
@@ -60,6 +64,7 @@ export type World = {
   meters?: Record<string, EnergyMeter>
   stabilizationPaid?: Record<string, number>
   reinforcementPaid?: Record<string, number>
+  spacetimePaid?: Record<string, number>
   collisionContacts?: [string, string][]
   name: string
   time: number
@@ -67,7 +72,7 @@ export type World = {
   next: number
   executor: string
   entities: Record<string, Entity>
-  links: { a: string; b: string }[]
+  links: Portal[]
   transfers: { a: string; b: string; amount: number; time: number }[]
 }
 export function knowsMaterial(w: World, name: string) {

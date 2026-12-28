@@ -2,13 +2,14 @@ import { clockRemainder, cyclesPerSecond, meterAt, outputCapacity, withOutput } 
 import type { Settings } from '../engine/costs'
 import { resolveBody } from './geometry'
 import { DEFAULT_STABILIZATION_W_PER_KG } from './materials'
-import { available, removeEntity, type Entity, type World } from './model'
+import { available, removeEntity, type EffectSupply, type Entity, type World } from './model'
 import { finite, joulesToME } from './units'
 import { controlSupply } from './reinforcement'
+import { localEffects, type EffectLoss } from './spacetime'
 
 type Share = { supplier: string; massKg: number }
-export type SupplyLoss = { target: string; supplier: string; reason: string; control?: true }
-type SupplyPlan = { draws: Map<string, number>; extraDraws: Map<string, number>; duration: number; loss?: SupplyLoss }
+export type SupplyLoss = { target: string; supplier: string; reason: string; control?: true; spacetime?: EffectLoss }
+type SupplyPlan = { draws: Map<string, number>; extraDraws: Map<string, number>; spacetimeDraws: Map<string, number>; duration: number; loss?: SupplyLoss }
 
 // Prepare the entire change first so voluntary release can use the normal cast transaction.
 export function prepareSupplyLoss(w: World, e: Entity, supplier: string) {
@@ -58,6 +59,8 @@ export function planStabilization(w: World, settings: Settings): SupplyPlan {
   const budgets = new Map<string, Budget>()
   const draws = new Map<string, number>()
   const extraDraws = new Map<string, number>()
+  const spacetimeDraws = new Map<string, number>()
+  const plannedDraws = { draws, extraDraws, spacetimeDraws }
   let duration = Infinity
   let loss: SupplyLoss | undefined
   function budgetFor(owner: Entity) {
@@ -85,7 +88,7 @@ export function planStabilization(w: World, settings: Settings): SupplyPlan {
     budget.heldOutput += rate * funded
     budget.rate += rate
   }
-  const entities = Object.values(w.entities).filter(e => e.provenance).sort((a, b) =>
+  const entities = Object.values(w.entities).sort((a, b) =>
     Number(a.Identity.slice(4)) - Number(b.Identity.slice(4)) || (a.Identity < b.Identity ? -1 : 1))
   for (const e of entities) {
     for (const group of supplyGroups(e)) {
@@ -94,7 +97,7 @@ export function planStabilization(w: World, settings: Settings): SupplyPlan {
       let shortage: SupplyLoss | undefined
       for (const { supplier, massKg } of group) {
         const owner = w.entities[supplier], pool = owner?.Energy
-        const failure = (reason: string) => ({ draws, extraDraws, duration: 0, loss: { target: e.Identity, supplier, reason } })
+        const failure = (reason: string) => ({ ...plannedDraws, duration: 0, loss: { target: e.Identity, supplier, reason } })
         if (!pool) return failure('supplier unavailable')
         if (e.Condition <= 0) return failure('target condition exhausted')
         const coefficient = settings.materials[e.Material]?.StabilizationWPerKg ?? DEFAULT_STABILIZATION_W_PER_KG
@@ -112,7 +115,7 @@ export function planStabilization(w: World, settings: Settings): SupplyPlan {
           funded = coverage
           shortage = { target: e.Identity, supplier, reason }
         }
-        if (funded === 0) return { draws, extraDraws, duration: 0, loss: shortage }
+        if (funded === 0) return { ...plannedDraws, duration: 0, loss: shortage }
         reservations.push({ supplier, budget, rate, net })
       }
       // All suppliers of a temporary object must cover the same interval.
@@ -123,18 +126,47 @@ export function planStabilization(w: World, settings: Settings): SupplyPlan {
       if (shortage && funded < duration) { duration = funded; loss = shortage }
     }
   }
-  // Reserve every minimum obligation before optional additional supply.
+  // Minimum material stabilization has priority over spacetime, which in turn
+  // has priority over optional structural reinforcement.
+  const effects: { supply: EffectSupply; effect: EffectLoss }[] = []
+  for (const e of entities)
+    for (const effect of localEffects) {
+      const supply = e.spacetime?.[effect]
+      if (supply) effects.push({ supply, effect: { target: e.Identity, effect } })
+    }
+  for (const l of w.links)
+    if (l.supply) effects.push({ supply: l.supply, effect: { target: l.a, destination: l.b, effect: 'portal' } })
+  for (const { supply, effect } of effects) {
+    const { supplier, powerW } = supply
+    const endEffect = (reason: string): SupplyLoss => ({ target: effect.target, supplier, reason, spacetime: effect })
+    const owner = w.entities[supplier], pool = owner?.Energy
+    if (!pool) return { ...plannedDraws, duration: 0, loss: endEffect('supplier unavailable') }
+    if (powerW === 0) continue
+    if (pool.Efficiency <= 0 || pool.Current < pool.VitalReserve)
+      return { ...plannedDraws, duration: 0, loss: endEffect('supplier unavailable') }
+    let rate: number
+    try { rate = joulesToME(powerW, pool.Efficiency) }
+    catch { return { ...plannedDraws, duration: 0, loss: endEffect('spacetime rate outside numeric range') } }
+    const budget = budgetFor(owner)
+    if (budget.rate + rate === budget.rate)
+      return { ...plannedDraws, duration: 0, loss: endEffect('spacetime supply below rate precision') }
+    const { net, coverage, reason } = coverageFor(budget, rate)
+    if (coverage === 0) return { ...plannedDraws, duration: 0, loss: endEffect(reason) }
+    reserve(budget, rate, net, coverage)
+    spacetimeDraws.set(supplier, finite((spacetimeDraws.get(supplier) ?? 0) + rate, 'Spacetime supply rate', 0))
+    if (room(coverage, window) < 0 && coverage < duration) { duration = coverage; loss = endEffect(reason) }
+  }
   for (const e of entities) {
     if (!e.reinforcement) continue
     const supplier = e.reinforcement.supplier
     const endControl = (reason: string): SupplyLoss => ({ target: e.Identity, supplier, reason, control: true })
     const supply = controlSupply(w, e, settings.materials, settings.advancedControl)
-    if (!supply) return { draws, extraDraws, duration: 0, loss: endControl('additional supply unavailable') }
+    if (!supply) return { ...plannedDraws, duration: 0, loss: endControl('additional supply unavailable') }
     const budget = budgetFor(supply.owner)
     if (budget.rate + supply.rate === budget.rate)
-      return { draws, extraDraws, duration: 0, loss: endControl('additional supply below rate precision') }
+      return { ...plannedDraws, duration: 0, loss: endControl('additional supply below rate precision') }
     const { net, coverage, reason } = coverageFor(budget, supply.rate)
-    if (coverage === 0) return { draws, extraDraws, duration: 0, loss: endControl(reason) }
+    if (coverage === 0) return { ...plannedDraws, duration: 0, loss: endControl(reason) }
     reserve(budget, supply.rate, net, coverage)
     extraDraws.set(supplier, finite((extraDraws.get(supplier) ?? 0) + supply.rate, 'Additional supply rate', 0))
     if (room(coverage, window) < 0 && coverage < duration) { duration = coverage; loss = endControl(reason) }
@@ -148,18 +180,20 @@ export function planStabilization(w: World, settings: Settings): SupplyPlan {
       duration = Math.min(duration, Math.max(second + 1, Math.floor(depletedAt)) - w.time)
     }
   }
-  return { draws, extraDraws, duration, loss }
+  return { ...plannedDraws, duration, loss }
 }
 
 export function prepareStabilizationLedger(w: World, end: number, draws: ReadonlyMap<string, number>,
-  extraDraws: ReadonlyMap<string, number>, totalDraws: ReadonlyMap<string, number>) {
+  extraDraws: ReadonlyMap<string, number>, spacetimeDraws: ReadonlyMap<string, number>, totalDraws: ReadonlyMap<string, number>) {
   const lastSecond = Math.ceil(end) - 1
   const updates: Array<() => void> = []
   for (const [id, rate] of totalDraws) {
     const elapsedTotal = end - w.time
     const base = draws.get(id) ?? 0, extra = extraDraws.get(id) ?? 0
+    const spacetime = spacetimeDraws.get(id) ?? 0
     const total = finite((w.stabilizationPaid?.[id] ?? 0) + base * elapsedTotal, 'Total stabilization (ME)', 0)
     const controlTotal = finite((w.reinforcementPaid?.[id] ?? 0) + extra * elapsedTotal, 'Total additional supply (ME)', 0)
+    const spacetimeTotal = finite((w.spacetimePaid?.[id] ?? 0) + spacetime * elapsedTotal, 'Total spacetime supply (ME)', 0)
     const meter = meterAt(w, id, lastSecond)
     const elapsed = end - Math.max(w.time, lastSecond)
     const updated = withOutput(meter, rate * elapsed)
@@ -172,6 +206,7 @@ export function prepareStabilizationLedger(w: World, end: number, draws: Readonl
       const meters = w.meters ??= {}
       if (base) (w.stabilizationPaid ??= {})[id] = total
       if (extra) (w.reinforcementPaid ??= {})[id] = controlTotal
+      if (spacetime) (w.spacetimePaid ??= {})[id] = spacetimeTotal
       meters[id] = updated
     })
   }

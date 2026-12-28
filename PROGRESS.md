@@ -1,6 +1,6 @@
 # World Engine Playground V2
 
-Branch `overhaul/physical-energy`. Latest verified milestone: M13. Previous checkpoint: M12 (`4c55140`). 276 unit tests (11 pricing tests), 24 browser tests and production build passed on the isolated staged checkpoint.
+Branch `overhaul/physical-energy`. Latest verified milestone: M14. Previous checkpoint: M13 (`f04f312`). 287 unit tests (11 spacetime energy tests), 25 browser tests and production build passed on the isolated staged checkpoint. The targeted mechanics regression passed 163 tests.
 
 ## Completed milestones
 
@@ -18,11 +18,11 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M13. Previous chec
 - M11: Mastery-gated structural control, diminishing returns, independent ongoing supply and release.
 - M12: Explicit biological boundaries, temporary matter consumption, verified permanent intake and dependent projections.
 - M13: Information-based observation, semantic control complexity, resolution-channel precision and safe pricing previews.
+- M14: Configurable spatial and temporal work, world-clock supplier obligations, conservation safeguards and paid restoration.
 
 ## Pending milestones
 
-- M14 (next): Spatial and temporal pricing and obligations.
-- M15: Interface, guides and migration.
+- M15 (next): Interface, guides and migration.
 - M16: Regression, balancing and benchmarks.
 
 ## Architectural decisions
@@ -39,6 +39,9 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M13. Previous chec
 - Living entities retain world or unverified legacy provenance. Nonmatter physical blueprint copies become temporary projections with paid creation, supplier upkeep, and abstract condition-based impact failure. They carry no energy store or biological authority.
 - Information costs use normalized access, depth, search extent, candidate, filtering and returned-result units (default 0.006 ME/unit). Material identification uses visible structural/category proxies rather than hidden registry values. Rehearsals quote and stop at undiscovered material observations until live discovery; the estimate display omits rehearsal results.
 - Task complexity uses resolved geometry and independent physical control channels, plus logarithmic coordination for existing supplier obligations. Precision is requested extra resolution levels multiplied by applicable channels and the existing precision coefficient. Information and precision are charged once, separately from physical joules and efficiency.
+- Spatial setup work defaults to 250 J/m of portal span at casting (1 m minimum), 500 J per doubling of compression or expansion factor, and 500 J per isolated anchor. Temporal setup work defaults to 1,000 J per unit of deviation from normal time rate. Reverse adds 250 J/s of record age and 250 J/m of restored displacement to the applicable physical restoration work. All coefficients are configurable under `cost` and use the normal executor-efficiency conversion.
+- Persistent effects request delivered watts equal to setup joules times `cost.spacetimeUpkeepPerSecond` (default 0.1/s). The clock shares the existing balance and output budget across minimum stabilization, spacetime and optional reinforcement, in that priority order. Local effects use entity identity and scale/isolation/time order; portals use saved link order. `spacetimePaid` tracks the actual supplier's ongoing ME expenditure. A shortage releases only the affected transformation at the last funded instant, retaining already delivered physical changes.
+- Executor handoff preserves existing obligations. A paid recast replaces one assignment, and a normal scale or time rate clears its assignment. Portal removal follows anchor removal. Scans and temporal records exclude supply assignments and energy state. Recovery and capacity growth use condition and `min(1, TimeRate)` on the world clock, so acceleration grants no extra energy and freezing cannot suspend obligations. Older settings inherit defaults; existing scenario-authored or legacy effects without suppliers remain laboratory state.
 
 ## Known issues and limits
 
@@ -46,6 +49,7 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M13. Previous chec
 - Biological boundaries are explicit events: overlap or external impact is not intake. No anatomy, metabolism, tissue regeneration, clone intelligence or fluid contact simulation. Old living records without provenance are unverified legacy bodies; direct sandbox edits remain trusted laboratory controls.
 - Structural coefficients, fatigue and advanced control thresholds are provisional simulation approximations. No fragment generation or mastery progression system yet.
 - Precision prices additional numeric resolution effort; the deterministic simulation still returns exact supported values. Information units are experimental gameplay pricing proxies.
+- Portal span and persistent-effect upkeep are calibrated at casting. Moving anchors can change the effective travel span; portals retain sampled endpoint entry and have no per-traversal fee. Separate voluntary release commands for portals and isolation, physically complete spacetime mechanics and balance calibration remain outside this checkpoint.
 - Unrelated editor, storage, launcher and Vite changes exist in the working tree. Keep them outside milestone commits.
 
 ## Working method

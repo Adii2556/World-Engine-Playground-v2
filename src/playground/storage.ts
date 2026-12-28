@@ -3,11 +3,12 @@ import {
   validateSettings,
   type Settings,
 } from '../engine/costs'
-import { finite, newWorld, add, physical, type Entity, type World } from '../world/model'
+import { finite, newWorld, add, physical, type EffectSupply, type Entity, type World } from '../world/model'
 import { restoreBody, type Body } from '../world/geometry'
 import { validateProvenance, type MatterProvenance } from '../world/provenance'
 import { scenario, scenarioNames, type Spell } from '../scenarios/library'
 import { dialog, el, esc, ic } from './ui'
+import { localEffects } from '../world/spacetime'
 type Tab = { id: string; name: string; source: string }
 type Workspace = {
   tabs: Tab[]
@@ -48,6 +49,11 @@ export function validateWorld(w: World) {
   }
   finite(w.next, 'Identity sequence', 1)
   if (!Number.isSafeInteger(w.next)) throw Error('Invalid identity sequence.')
+  const validSupply = (supply: EffectSupply) => {
+    if (!supply || typeof supply.supplier !== 'string' || !/^ENT-\d+$/.test(supply.supplier) ||
+        Number(supply.supplier.slice(4)) >= w.next) throw Error('Invalid spacetime supplier.')
+    finite(supply.powerW, 'Spacetime power (W)', 0)
+  }
   const bodies = new Map<Entity, Body & { provenance?: MatterProvenance }>()
   for (const [id, e] of Object.entries(w.entities)) {
     if (
@@ -87,6 +93,15 @@ export function validateWorld(w: World) {
           e.reinforcement.supplier !== e.provenance.supplier) throw Error('Invalid additional supply assignment.')
       finite(e.reinforcement.powerMEPerSecond, 'Additional supply rate', Number.MIN_VALUE)
     }
+    if (e.spacetime !== undefined) {
+      if (!e.spacetime || typeof e.spacetime !== 'object' || Array.isArray(e.spacetime) ||
+          Object.keys(e.spacetime).some(key => !localEffects.some(effect => effect === key)))
+        throw Error('Invalid local spacetime assignment.')
+      for (const supply of Object.values(e.spacetime)) validSupply(supply)
+      if ((e.spacetime.scale && (e.scale <= 0 || e.scale === 1)) ||
+          (e.spacetime.isolation && e.isolated !== true) || (e.spacetime.time && e.TimeRate === 1))
+        throw Error('Spacetime assignment has no active effect.')
+    }
     if (e.stabilizationCarry !== undefined) {
       if (!p || !e.stabilizationCarry) throw Error('Invalid stabilization balance remainder.')
       const balance = finite(e.stabilizationCarry.balance, 'Rounded stabilization balance', 0)
@@ -120,9 +135,15 @@ export function validateWorld(w: World) {
         sanitizeBlueprint(bp, w.geometryVersion),
       ]),
     )
-  for (const l of w.links)
-    if (!w.entities[l.a] || !w.entities[l.b] || l.a === l.b)
+  const portals = new Set<string>()
+  for (const l of w.links) {
+    if (!l || !Object.hasOwn(w.entities, l.a) || !Object.hasOwn(w.entities, l.b) || l.a === l.b)
       throw Error('Invalid portal endpoints.')
+    const key = [l.a, l.b].sort().join('/')
+    if (portals.has(key)) throw Error('Duplicate portal endpoints.')
+    portals.add(key)
+    if (l.supply !== undefined) validSupply(l.supply)
+  }
   if (w.collisionContacts !== undefined) {
     if (!Array.isArray(w.collisionContacts)) throw Error('Invalid collision contacts.')
     const seen = new Set<string>()
@@ -139,7 +160,7 @@ export function validateWorld(w: World) {
       finite(m.outputRemainder, 'Output meter remainder', -ulp, ulp)
     }
   }
-  for (const ledger of [w.stabilizationPaid, w.reinforcementPaid]) {
+  for (const ledger of [w.stabilizationPaid, w.reinforcementPaid, w.spacetimePaid]) {
     if (ledger === undefined) continue
     if (!ledger || typeof ledger !== 'object' || Array.isArray(ledger))
       throw Error('Invalid maintenance ledger.')

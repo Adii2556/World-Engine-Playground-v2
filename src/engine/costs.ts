@@ -12,10 +12,29 @@ export type Policy = {
   maintenance: number
   momentumJPerNs?: number
   information?: number
+  portalJPerMeter?: number
+  spatialScaleJPerDoubling?: number
+  spatialIsolationJ?: number
+  temporalRateJPerUnit?: number
+  temporalReverseJPerSecond?: number
+  temporalReverseJPerMeter?: number
+  spacetimeUpkeepPerSecond?: number
   mode: 'additive' | 'scaled'
 }
 const defaultMomentumJPerNs = 1
 const defaultInformationME = 0.006
+export const spacetimeDefaults = {
+  portalJPerMeter: 250,
+  spatialScaleJPerDoubling: 500,
+  spatialIsolationJ: 500,
+  temporalRateJPerUnit: 1000,
+  temporalReverseJPerSecond: 250,
+  temporalReverseJPerMeter: 250,
+  spacetimeUpkeepPerSecond: 0.1,
+}
+export function spacetimeCost(policy: Policy, key: keyof typeof spacetimeDefaults) {
+  return finite(policy[key] === undefined ? spacetimeDefaults[key] : policy[key], key, 0)
+}
 export const basePolicy: Policy = {
   operation: {
     Observe: 0.12,
@@ -34,6 +53,7 @@ export const basePolicy: Policy = {
   maintenance: 0.015,
   momentumJPerNs: defaultMomentumJPerNs,
   information: defaultInformationME,
+  ...spacetimeDefaults,
   mode: 'additive',
 }
 export const defaultSettings = {
@@ -121,6 +141,7 @@ export function quote(name: string, action: Action, a: Args, policy: Policy, eff
   return { total, breakdown, overheadME, componentsJ, physicalJ, supplyME, efficiencyLossME, efficiency,
     taskComplexity, requestedPrecision, precisionChannels: op === undefined ? 0 : precisionChannels, precisionUnits, informationUnits,
     ...(action.information && { information: action.information }),
+    ...(action.spacetimeSupply && { maintenanceW: action.spacetimeSupply.powerW }),
     heatRemovedJ: action.heatRemovedJ ?? 0, impulseNs: motion?.impulseNs ?? 0, kineticRemovedJ: motion?.kineticRemovedJ ?? 0 }
 }
 export function validateSettings(s: Settings): Settings {
@@ -135,6 +156,8 @@ export function validateSettings(s: Settings): Settings {
     finite(s.cost.operation[k], k, 0)
   if (s.cost.momentumJPerNs === undefined) s.cost.momentumJPerNs = defaultMomentumJPerNs
   if (s.cost.information === undefined) s.cost.information = defaultInformationME
+  for (const key of Object.keys(spacetimeDefaults) as (keyof typeof spacetimeDefaults)[])
+    s.cost[key] = spacetimeCost(s.cost, key)
   finite(s.cost.momentumJPerNs, 'Momentum control (J per N·s)', Number.MIN_VALUE)
   for (const [k, v] of Object.entries(basePolicy))
     if (typeof v === 'number') finite(s.cost[k as keyof Policy] as number, k, 0)

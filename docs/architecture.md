@@ -79,9 +79,25 @@ The runtime logs estimated cost, actual fee, transferred principal, cost compone
 
 Default human reserve is 5 ME. Available supply is the positive difference between current energy and the reserve. Transfers debit the fee and the full sent amount from Self. Recipient efficiency and stability determine delivered energy. A transfer that exceeds capacity or the current rate window fails before debit. Every activation shares the same entity meters. The output check uses output × condition × stability within a simulated-second window. The receiving meter tracks delivered energy. Frozen clock time intentionally keeps the current rate window open.
 
-Living entities recover energy when the clock advances. Local time rate and condition scale recovery and growth. The recovery period is editable. Storage devices retain energy across clock ticks. The pricing settings support additive component costs and component costs scaled by the operation base. Setting a coefficient to zero is an explicit laboratory choice. The default fees are experimental.
+Living entities recover energy when the clock advances. Condition and the local time rate capped at 1 scale recovery and growth. Local acceleration cannot generate additional magical energy or storage capacity. The recovery period is editable. Storage devices retain energy across clock ticks. The pricing settings support additive component costs and component costs scaled by the operation base. Setting a coefficient to zero is an explicit laboratory choice. The default fees are experimental.
 
 Reference capacity benchmarks are 20–30 ME for a newborn, 150–200 for an ordinary adult and roughly 5,000 for a practitioner with about fifty years of experience. Recovery benchmarks are 2–3 and 5–10 per unspecified cycle for newborns and adults respectively. Veteran values and training curves remain configurable. The starting-world capacities are examples.
+
+### Spatial and temporal supply
+
+Spatial and temporal setup work is fictional and configurable in `cost`. The same physical quote and executor efficiency conversion used for ordinary work apply to these components.
+
+| Effect | Default setup work |
+|---|---|
+| Connect | `portalJPerMeter` = 250 J/m, multiplied by anchor separation at casting with a minimum of 1 m |
+| Compress or Expand | `spatialScaleJPerDoubling` = 500 J per doubling of the requested factor, using `log₂(factor)` |
+| Isolate | `spatialIsolationJ` = 500 J per anchor |
+| Accelerate, Decelerate or Freeze | `temporalRateJPerUnit` = 1,000 J per unit of absolute deviation from normal time rate |
+| Reverse | `temporalReverseJPerSecond` = 250 J/s of elapsed world time since recording, plus `temporalReverseJPerMeter` = 250 J/m of restored displacement, together with ordinary physical restoration work |
+
+Each persistent spell effect records its actual supplier and setup work multiplied by `spacetimeUpkeepPerSecond` (default 0.1/s) as delivered watts. The assignment stays at its contracted power until recast. Ongoing supply costs `powerW / (5,000 × current efficiency)` ME per world second, including while the affected entity or supplier is frozen. Record and Reverse have no continuing supply. The clock reserves minimum matter stabilization first, then local space and time effects in ascending entity identity and scale/isolation/time order, then portals in link order, then optional reinforcement. All use the same protected balances and per-second output meters. `spacetimePaid` records ongoing expenditures by supplier separately from setup fees and matter stabilization.
+
+A paid recast replaces the corresponding supply assignment. Normal scale or time rate ends that assignment. A shortage removes the specific portal, isolation, scale or time effect at the end of the funded interval. Positions, motion and other changes already delivered are retained. Removing a portal anchor removes its link. Reassigning an executor does not move earlier commitments. Old scenario-authored and saved effects without suppliers remain laboratory state. Scans and temporal records contain physical fields only, so they cannot restore supply assignments, storage balances, or past meter windows.
 
 ## Supported models and limits
 
@@ -91,8 +107,8 @@ Reference capacity benchmarks are 20–30 ME for a newborn, 150–200 for an ord
 | Movement | Three-axis positions, velocity, constant acceleration and a deterministic explicit clock | Entities can overlap. Collision response, gravity, fluid dynamics, thermal diffusion and biological processes are outside this model. |
 | Geometry | Dimensions, surface area, volume and simple projection | Canvas uses legible symbolic silhouettes. Its drawing is an approximation of shape and size. |
 | Biology | Condition and progressive paid changes, with condition-dependent output and recovery | Healing examples operate on one condition scalar. Anatomy, injury diagnosis and regeneration require future models. |
-| Space | Paired portal anchors, local displacement scaling, isolation | Portal entry is sampled at clock-step endpoints within 0.75 m. Large steps can skip an entrance. Spatial scale applies to the target’s own travel. |
-| Time | Local rates, freeze and restoration of a recorded entity’s physical properties | A record requires the original identity to exist. Energy balances, identity creation, active spells and the global clock stay outside restoration. |
+| Space | Supplied portal anchors, local displacement scaling, isolation | Portal entry is sampled at clock-step endpoints within 0.75 m. Large steps can skip an entrance. Spatial scale applies to the target’s own travel. |
+| Time | Supplied local rates and freeze, paid restoration of a recorded entity’s physical properties | A record requires the original identity to exist. Energy balances, identity creation, active spells and the global clock stay outside restoration. |
 | Complexity | Separate class set, structural depth, requested precision, observed scale, knowledge proxy, projected fee and difficulty | Weights are editable. The metrics support comparisons within experiments. They do not establish canonical tiers. |
 | Exchange | Configurable casting overhead, physical work at 5,000 J per ME, and world-clock stabilization debits against the responsible suppliers | Initial fees and continuous supply are accounted for separately. |
 

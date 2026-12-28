@@ -92,7 +92,7 @@ Temporal.Reverse(R)`)
   expect(receipt(vm, 'Create', 1).componentsJ).toEqual(first)
   expect(receipt(vm, 'Modify').componentsJ).toEqual(first)
   expect(receipt(vm, 'Modify', 1)).toMatchObject({ physicalJ: 0, kineticRemovedJ: 0 })
-  expect(receipt(vm, 'Temporal.Reverse').componentsJ).toEqual({ materialization: 5000, kinetic: 8, momentumControl: 12 })
+  expect(receipt(vm, 'Temporal.Reverse').componentsJ).toEqual({ materialization: 5000, kinetic: 8, momentumControl: 12, temporal: 0 })
 })
 
 it('keeps displacement, facing, rotation and coasting distinct from changing velocity', () => {

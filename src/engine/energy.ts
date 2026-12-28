@@ -166,7 +166,8 @@ export function charge(name: string, action: Action, args: Args, vm: Machine, po
   return payment.details
 }
 export function cyclesPerSecond(e: Entity, period: number) {
-  return e.kind === 'living' ? e.TimeRate * e.Condition / period : 0
+  // Local acceleration cannot grant additional recovery or capacity growth.
+  return e.kind === 'living' ? Math.min(1, e.TimeRate) * e.Condition / period : 0
 }
 export function clockRemainder(e: Entity) {
   return e.stabilizationCarry?.balance === e.Energy!.Current ? e.stabilizationCarry.remainder : 0
