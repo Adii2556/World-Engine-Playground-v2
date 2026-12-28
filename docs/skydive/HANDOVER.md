@@ -31,3 +31,5 @@ Priorities: test long travel, quota failure, supply loss, active-cast streaming,
 Implementation checkpoint: `1c8de56392e44561cd4fc08cada9a27438273fdf` on `sandbox/3d-phase-a`. Preexisting untracked `docs/skydive.zip` was left untouched.
 Final regression: `npm test` 35 files, 415 passed; `npm run sandbox:build` and `npm run build` passed. `npm run sandbox:test` passed 5/5 and `npm run test:browser` passed 31/31. Whitespace-only test cleanup followed.
 `rock-visuals.ts` is an unintegrated, unverified asset-loader experiment; the current scene uses procedural meshes. Supported operation/property allowlists and preflight limits are in `game-world.ts`. Default player mastery/control is 0.95/0.95.
+Post-checkpoint browser: Ground creation plus TransferEnergy spent 4.226 ME; cumulative upkeep climbed from 5.14 to 10.68 ME as balance fell. TransferEnergy(0) and ReleaseStabilization removed the test object for 1.088 ME.
+Deferred: permanent stabilization and reconstruction, fluid behavior, collision-driven structural failure and many WEP operations. Unsupported operations are rejected before mutation and payment.
