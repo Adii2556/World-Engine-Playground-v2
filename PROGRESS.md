@@ -2,6 +2,12 @@
 
 Branch `overhaul/physical-energy`. Latest verified milestone: M16. Previous milestone: M15 (`c012b8b`), followed by Load Spell (`bf11be3`). The final regression passed 325 unit tests (26 new final conservation, balance and extreme-input cases), 30 browser tests and the production build. All six benchmark workloads and the balance references completed. See [final verification and M0 comparison](docs/verification.md#milestone-16-final-overhaul).
 
+## Post-overhaul deployment audit
+
+- Production was serving the original `main` commit `b7757f2`; the overhaul remains a development branch. The existing Load Spell implementation has been made adjacent to Save in the toolbar, with persistent labeled controls across desktop, tablet and mobile widths. Three targeted browser cases passed.
+- Static hosted Save now uses browser storage without sending an unavailable local mirror request. Vite dev and preview advertise the local mirror, which validates incoming spell IDs and workspace shape and rejects oversized requests. A browser check confirmed both Vite modes still request the mirror. The targeted mirror and migration suite passed eight cases.
+- Final local regression passed 328 unit tests, 31 browser tests, type checking and the production build. The complete cheatsheet re-executed 305 examples and programming patterns. The original production browser regression passed 11 cases on the live site. [Deployment and feature audit](docs/deployment-audit.md) records the comparison and remaining model boundaries.
+
 ## Completed milestones
 
 - M0: Audit, baseline and implementation plan.

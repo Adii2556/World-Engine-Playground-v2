@@ -26,6 +26,10 @@ test('keeps labeled Save and Load Spell buttons adjacent and fully visible on de
 })
 
 test('searches saved spells with previews and loads source without running or resetting the world', async ({ page }) => {
+  const mirrorRequests: string[] = []
+  page.on('request', request => {
+    if (request.url().endsWith('/__workspace/save')) mirrorRequests.push(request.url())
+  })
   await page.goto(url)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const editor = page.getByLabel('Spell source')
@@ -55,6 +59,9 @@ test('searches saved spells with previews and loads source without running or re
   await expect(editor).toContainText('beyond preview')
   await expect(page.locator('#entity-count')).toHaveText('4')
   await expect(page.locator('#runtime-state')).toHaveText('Ready')
+  // The portable build and hosted static application save locally without a server mirror.
+  if (!(await page.locator('meta[name="wep-workspace-mirror"]').count()))
+    expect(mirrorRequests).toEqual([])
   // Existing built-in examples can be loaded without selecting their example scenario.
   await button('Load Spell').click()
   await dialog.getByLabel('Search spells').fill('Crystal casting')

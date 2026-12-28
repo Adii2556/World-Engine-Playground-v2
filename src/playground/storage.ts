@@ -247,12 +247,15 @@ const validTab = (t: Tab) =>
 export function saveWorkspace(s: Workspace) {
   const payload = JSON.stringify({ version: 2, ...s })
   localStorage.setItem(key, payload)
-  if (typeof location !== 'undefined' && location.protocol.startsWith('http')) {
+  if (typeof location !== 'undefined' && location.protocol.startsWith('http') &&
+    document.querySelector('meta[name="wep-workspace-mirror"][content="enabled"]')) {
     fetch('/__workspace/save', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: payload,
-    }).catch(() => {})
+    }).then(response => {
+      if (!response.ok) console.warn('Local workspace mirror could not save:', response.status)
+    }).catch(error => console.warn('Local workspace mirror could not save:', error))
   }
 }
 export function exportFile(name: string, data: unknown) {

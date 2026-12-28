@@ -335,6 +335,7 @@ Inspector sandbox editing permits direct property corrections and entity setup; 
 - Use Manage scenarios to save or export worlds containing entities, identities, links, time, rules, discoveries, energy and supply assignments and imported blueprints. The supplied Guide laboratory uses this format.
 - Version 2 older workspaces and scenarios migrate on load, including missing material rules, legacy dimensions and provenance. Existing supported explicit zero settings are retained. A legacy scenario with no rules inherits the current import settings. Save or export the migrated result.
 - Active process stacks, execution trace and debugger history are session-local. Export JSON when switching browser, file origin or device to retain the experiment data.
+- Vite development and preview servers also mirror saved workspace files to the local project when their mirror capability is present. Portable HTML and the static Vercel deployment store the workspace in the browser.
 
 ## 11. Troubleshooting
 
