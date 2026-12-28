@@ -26,6 +26,7 @@ import { prepareReconstruction } from './reconstruction'
 import { prepareSupplyLoss } from '../world/stabilization'
 import { prepareStructuralDamage, structuralLoad } from '../world/structure'
 import { reinforcementFactor } from '../world/reinforcement'
+import { prepareIncorporation, checkLivingGrowth, biologicalProfile, type Incorporation } from '../world/biology'
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
@@ -36,6 +37,7 @@ export type Action = {
   workJ?: PhysicalWork
   heatRemovedJ?: number
   reconstructionInputs?: ReconstructionInput[]
+  incorporation?: Incorporation
   structuralLoad?: ReturnType<typeof structuralLoad>
   motion?: ReturnType<typeof motionChange>
   transfer?: { sent: number; delivered: number; recipient: Entity }
@@ -112,7 +114,7 @@ export function prepare(
   }
   if (name === 'Modify.ApplyLoad') {
     const e = get(a.Target)
-    const load = structuralLoad(e, ctx.materials[e.Material], a.Force, a.Mode, a.Axis, a.LeverArm, a.ContactArea,
+    const load = structuralLoad(e, biologicalProfile(e) ?? ctx.materials[e.Material], a.Force, a.Mode, a.Axis, a.LeverArm, a.ContactArea,
       reinforcementFactor(w, e, ctx.materials))
     const damage = prepareStructuralDamage(w, e, load.conditionAfter)
     return {
@@ -123,6 +125,7 @@ export function prepare(
       },
     }
   }
+  if (name === 'Modify.Incorporate') return prepareIncorporation(get(a.Target), get(a.Source), a.Mode, a.Mass, ctx)
   if (name === 'Modify.ApplyForce') {
     const e = get(a.Target)
     if (e.Mass <= 0) throw Error('Applying force requires positive mass.')
@@ -163,11 +166,15 @@ export function prepare(
     if (radius !== undefined && finite(radius, 'Radius') <= 0)
       throw Error('Radius must be positive.')
     const geometry = radius === undefined ? a.Geometry : { tag: 'geometry', shape: 'Sphere', dims: { Radius: radius } }
-    const material = bp && bp.kind !== def.kind ? { ...def, kind: bp.kind } : def
+    const sourceKind = bp?.kind ?? def.kind
+    const kind = ['matter', 'phenomenon', 'energy'].includes(sourceKind) ? sourceKind : 'projection'
+    const material = kind !== def.kind ? { ...def, kind } : def
     const mass = a.Quantity === undefined ? a.Mass : massFromQuantity(a.Quantity)
     const changes = { Geometry: geometry, Density: a.Density, Mass: mass }
-    const body = bp
-      ? resolveBody(material.kind, bp, { ...changes, Mass: mass ?? (geometry ? undefined : bp.Mass) })
+    const base = bp && kind === 'projection'
+      ? resolveBody(kind, bp, { Geometry: bp.Geometry, Mass: bp.Mass }) : bp
+    const body = base
+      ? resolveBody(material.kind, base, { ...changes, Mass: mass ?? (geometry ? undefined : base.Mass) })
       : defaultBody(material, changes)
     if (a.Speed !== undefined && a.Velocity)
       throw Error('Choose Speed or Velocity.')
@@ -187,6 +194,7 @@ export function prepare(
     const proposed = proposeEntity(w, a.Name ?? bp?.Name ?? mat, mat, pos, material, body)
     if (bp) Object.assign(proposed, physical(bp))
     Object.assign(proposed, {
+      kind,
       Name: a.Name ?? bp?.Name ?? mat,
       Temperature: temp,
       ...body,
@@ -199,7 +207,7 @@ export function prepare(
     })
     const complexity = Object.keys(a).length
     if (a.RawMaterials !== undefined) return { ...prepareReconstruction(proposed, a.RawMaterials, ctx), complexity }
-    if (proposed.kind === 'matter') proposed.provenance = { origin: 'temporary', supplier: self.Identity }
+    if (proposed.kind === 'matter' || proposed.kind === 'projection') proposed.provenance = { origin: 'temporary', supplier: self.Identity }
     return {
       quantity: proposed.Mass,
       ...physicalChange(undefined, proposed, ctx.materials, bp?.Temperature ?? def.Temperature),
@@ -232,10 +240,11 @@ export function prepare(
     const value = transform ? a.Geometry : a.Value
     const changes = key === 'Quantity' ? { Mass: massFromQuantity(value) } : { [key]: value }
     const body = resolveBody(e.kind, e, changes)
+    checkLivingGrowth(e, body.Mass)
     const provenance = resizeProvenance(e, body.Mass, self.Identity)
     return {
       target: e.Identity,
-      quantity: e.kind === 'matter' ? Math.max(0, body.Mass - e.Mass) : e.Mass,
+      quantity: e.kind === 'matter' || e.kind === 'projection' ? Math.max(0, body.Mass - e.Mass) : e.Mass,
       ...physicalChange(e, { ...e, ...body }, ctx.materials),
       magnitude: key === 'Geometry' ? 1 : key === 'Density'
         ? Math.abs(body.Density - e.Density) : Math.abs(body.Mass - e.Mass),

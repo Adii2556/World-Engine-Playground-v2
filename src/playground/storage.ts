@@ -166,8 +166,12 @@ function sanitizeBlueprint(data: ReturnType<typeof physical>, geometryVersion: W
     if (!Object.hasOwn(data, key)) throw Error('Missing blueprint field ' + key)
     Object.assign(sample, { [key]: data[key as keyof typeof data] })
   }
-  sample.provenance = sample.kind === 'matter' ? { origin: 'world' } : undefined
+  const kind = sample.kind
+  // Projection blueprints contain only physical dimensions, never a supply assignment.
+  if (kind === 'projection') sample.kind = 'matter'
+  sample.provenance = sample.kind === 'matter' || sample.kind === 'living' ? { origin: 'world' } : undefined
   validateWorld(test)
+  sample.kind = kind
   return physical(sample)
 }
 export async function importBlueprint(world: World) {

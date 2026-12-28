@@ -1,6 +1,8 @@
 # Physical energy overhaul · developer checkpoint
 
-**Milestone 11 complete on `overhaul/physical-energy`.** Mastery-gated internal structural control uses paid setup, diminishing returns and independently metered ongoing supply. Shortages remove the extra effect without repairing condition. All 253 unit tests and 22 browser tests passed, as did the production build. Developer-only decisions are in [PROGRESS.md](../PROGRESS.md). Resume at Milestone 12.
+**Milestone 12 complete on `overhaul/physical-energy`.** Explicit biological incorporation discards temporary kilograms and accepts only verified compatible permanent intake. Living-mass growth cannot bypass that boundary through direct edits or temporal regrowth. Physical blueprint copies are temporary, supplied projections, and external impacts retain their effects after dematerialization. All 265 unit tests, 23 browser tests and the production build passed. Resume at Milestone 13.
+
+**Milestone 11 complete on `overhaul/physical-energy`.** Mastery-gated internal structural control uses paid setup, diminishing returns and independently metered ongoing supply. Shortages remove the extra effect without repairing condition. All 253 unit tests and 22 browser tests passed, as did the production build. Developer-only decisions are in [PROGRESS.md](../PROGRESS.md).
 
 **Milestone 10 complete on `overhaul/physical-energy`.** Swept classical-solid contacts transfer normal momentum, estimate compression damage, split stabilization billing at failure and remember active pairs across save/load. All 241 unit tests and 21 browser tests passed, as did the production build. Current scope and limitations are in [PROGRESS.md](../PROGRESS.md).
 

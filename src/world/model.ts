@@ -128,7 +128,7 @@ export function proposeEntity(
     Name: name,
     Material: material,
     kind: def.kind,
-    provenance: def.kind === 'matter' ? { origin: 'world' } : undefined,
+    provenance: def.kind === 'matter' || def.kind === 'living' ? { origin: 'world' } : undefined,
     Position: [...pos],
     Direction: [0, 1, 0],
     Velocity: [0, 0, 0],

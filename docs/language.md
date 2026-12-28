@@ -167,4 +167,18 @@ Each cube has a cross-section of 0.0001 m². With the default Ground profile, th
 
 Choose `"Tension"`, `"Compression"`, `"Shear"` or `"Bending"` and a nonnegative force in N. The local section normal is `"X"`, `"Y"` or `"Z"`. Cubes and cuboids default to X (length). Rectangular sections normal to X or Y bend through their height, and those normal to Z bend through their width. For a direct load, optional `ContactArea` in m² can limit the loaded patch up to the full cross-section. For bending, optional `LeverArm` in metres sets the load's distance from the evaluated section, up to the specimen span, which is the default.
 
-Cylinders use their circular section normal to Z. Cones also use Z and approximate the section at mid-height with half the base radius. Spheres use a central circular section. A specimen must have a positive mass and a supported solid phase with a configured strength for the mode. Zero-thickness planes have no load-bearing section. The [material registry](material-registry.md#structural-strength-and-condition) describes strength and progressive damage settings.
+Cylinders use their circular section normal to Z. Cones also use Z and approximate the section at mid-height with half the base radius. Spheres use a central circular section. A specimen must have a positive mass and a supported load-bearing body. Living bodies and projections use abstract gameplay condition coefficients. Zero-thickness planes have no load-bearing section. The [material registry](material-registry.md#structural-strength-and-condition) describes strength and progressive damage settings.
+
+## Biological boundaries
+
+`Modify.Incorporate(Target, Source, Mode, Mass=...)` explicitly crosses a biological boundary; choose `"Ingestion"`, `"Absorption"`, `"Injection"` or `"Incorporation"`. Omit Mass to use the entire source. The source loses the crossing kilograms. Temporary mass vanishes first, and verified permanent liquid Water can be retained at an assembly and conditioning cost. The operation returns the retained mass. Incompatible or unverified permanent input fails before consumption.
+
+```text
+water = Create(Water, Mass=0.1)
+retained = Modify.Incorporate(Self, water, "Ingestion")
+Print(retained)
+```
+
+This returns zero and leaves the organism's mass and condition as they were. Merely touching or colliding with an external object is not incorporation. An impact can leave persistent changes to condition and momentum even when the temporary object later disappears. The boundary model has no digestion or tissue regeneration. Healing existing condition remains available, while direct and temporal living-mass increases require permanent input.
+
+Creating a copy of a scanned living entity produces a temporary projection with its own supplier and no energy storage. Projections destabilize on structural failure or loss of stabilization. They cannot serve as a living target or permanent ingredient.

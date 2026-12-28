@@ -9,7 +9,8 @@ type Addition = { supplier: string; massKg: number }
 export type MatterProvenance = Origin & { additions?: Addition[] }
 
 export function resizeProvenance(e: Entity, newMass: number, payer?: string): MatterProvenance | undefined {
-  if (e.kind !== 'matter') return
+  if (e.kind === 'living') return e.provenance ?? { origin: 'legacy' }
+  if (e.kind !== 'matter' && e.kind !== 'projection') return
   const source: MatterProvenance = e.provenance ?? { origin: 'legacy' }
   const change = newMass - e.Mass
   if (change === 0) return source
@@ -37,10 +38,18 @@ export function resizeProvenance(e: Entity, newMass: number, payer?: string): Ma
 
 export function validateProvenance(w: World, e: Entity, mass: number): MatterProvenance | undefined {
   const source = e.provenance
-  if (e.kind !== 'matter') {
-    if (source !== undefined) throw Error('Only ordinary matter has material provenance.')
+  if (e.kind === 'living') {
+    if (source === undefined) return { origin: 'legacy' }
+    if (!['world', 'legacy'].includes(source.origin) || source.additions !== undefined || 'supplier' in source)
+      throw Error('Living tissue cannot carry temporary material provenance.')
+    return source
+  }
+  if (e.kind !== 'matter' && e.kind !== 'projection') {
+    if (source !== undefined) throw Error('Only physical matter has material provenance.')
     return
   }
+  if (e.kind === 'projection' && (source?.origin !== 'temporary' || e.Energy || e.discipline))
+    throw Error('Projections require a temporary supplier and cannot hold energy storage.')
   if (source === undefined && w.provenanceVersion === undefined) return { origin: 'legacy' }
   if (!source || !['world', 'legacy', 'temporary', 'reconstructed'].includes(source.origin))
     throw Error('Invalid material origin.')

@@ -35,6 +35,12 @@ export function thermalChange(before: State | undefined, after: State, registry:
     const change = fireEnergy(after, material) - (before ? fireEnergy(before, material) : 0)
     return { workJ: { phenomenon: Math.max(0, change) }, heatRemovedJ: Math.max(0, -change) }
   }
+  if (after.kind === 'projection') {
+    const original = before?.Temperature ?? sourceTemperature
+    if (original !== undefined && original !== after.Temperature)
+      throw Error('Unsupported physical state. No thermal model for projections.')
+    return { workJ: materializationWork('matter', before?.Mass ?? 0, after.Mass, material ?? registry.Ground) }
+  }
   if (after.kind !== 'matter') {
     const original = before?.Temperature ?? sourceTemperature
     if (original !== undefined && original !== after.Temperature)

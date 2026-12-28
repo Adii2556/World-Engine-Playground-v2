@@ -1,7 +1,8 @@
 import { finite } from './units'
 import { type Entity, type Vec, type World } from './model'
 import type { Material } from './materials'
-import { prepareStructuralDamage, section, solidMatter, structuralLoad, structuralStrength } from './structure'
+import { prepareStructuralDamage, section, loadBearing, structuralLoad, structuralStrength } from './structure'
+import { biologicalProfile } from './biology'
 import { reinforcementFactor } from './reinforcement'
 import type { ControlRules } from '../engine/costs'
 
@@ -18,8 +19,8 @@ export type Impact = {
 
 // World-aligned bounding boxes. Free classical solids are the supported collision domain.
 function collider(e: Entity, registry: Registry): Collider | undefined {
-  const material = Object.hasOwn(registry, e.Material) ? registry[e.Material] : undefined
-  if (!solidMatter(e, material) || e.isolated || e.TimeRate !== 1 || e.scale !== 1 ||
+  const material = biologicalProfile(e) ?? (Object.hasOwn(registry, e.Material) ? registry[e.Material] : undefined)
+  if (!loadBearing(e, material) || e.isolated || e.TimeRate !== 1 || e.scale !== 1 ||
       e.Acceleration.some(a => a !== 0)) return
   const { shape, dims } = e.Geometry
   let half: Vec

@@ -2,6 +2,7 @@ import { entity, finite, ref, physical } from '../world/model'
 import type { Extension } from './native'
 import { physicalChange } from './physical'
 import { resizeProvenance } from '../world/provenance'
+import { checkLivingGrowth } from '../world/biology'
 export const special: Extension = (name, a, ctx) => {
   const w = ctx.world
   if (!['Spatial', 'Temporal'].includes(name.split('.')[0])) return
@@ -29,10 +30,12 @@ export const special: Extension = (name, a, ctx) => {
   if (name === 'Temporal.Reverse') {
     const e = entity(w, a.State.id)
     const restored = structuredClone(a.State.data)
+    if (restored.kind !== e.kind || restored.Material !== e.Material) throw Error('Temporal state category or material conflicts with target.')
+    checkLivingGrowth(e, restored.Mass)
     const provenance = resizeProvenance(e, restored.Mass, ctx.self.Identity)
     return {
       target: e.Identity,
-      quantity: e.kind === 'matter' ? Math.max(0, restored.Mass - e.Mass) : 0,
+      quantity: e.kind === 'matter' || e.kind === 'projection' ? Math.max(0, restored.Mass - e.Mass) : 0,
       ...physicalChange(e, restored, ctx.materials),
       apply: () => {
         Object.assign(e, restored, { provenance })

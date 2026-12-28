@@ -1,6 +1,6 @@
 # World Engine Playground V2
 
-Branch `overhaul/physical-energy`. Latest verified milestone: M11. Previous checkpoint: M10 (`7f3dc2e`). 253 unit tests (12 reinforcement tests), 22 browser tests and production build passed on the isolated staged checkpoint.
+Branch `overhaul/physical-energy`. Latest verified milestone: M12. Previous checkpoint: M11 (`5a69d75`). 265 unit tests (12 biological boundary tests), 23 browser tests and production build passed on the isolated staged checkpoint.
 
 ## Completed milestones
 
@@ -16,11 +16,11 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M11. Previous chec
 - M9: Structural strength, geometry, condition and progressive failure.
 - M10: Swept contacts, inelastic normal impulses, impact stress, and persisted contact pairs.
 - M11: Mastery-gated structural control, diminishing returns, independent ongoing supply and release.
+- M12: Explicit biological boundaries, temporary matter consumption, verified permanent intake and dependent projections.
 
 ## Pending milestones
 
-- M12 (next): Biological boundaries and provenance.
-- M13: Observation, complexity and precision pricing.
+- M13 (next): Observation, complexity and precision pricing.
 - M14: Spatial and temporal pricing and obligations.
 - M15: Interface, guides and migration.
 - M16: Regression, balancing and benchmarks.
@@ -35,10 +35,13 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M11. Previous chec
 - Collisions split world-clock intervals at first contact. Normal velocity is shared according to mass, and tangential velocity is retained. Contact impulse / 0.01 s supplies compression force. The smaller load-bearing section limits the overlapping contact patch (1% minimum for edge contacts). Continuing contacts can transmit additional impulses without another damage cycle until separation.
 - Developer-only M11: A disciplined living caster may use the existing `Modify.TransferEnergy` on their own temporary solid. Amount is requested delivered ME/s. Setup costs one second's equivalent physical work plus cast overhead; the clock charges additional power divided by efficiency. Zero withdraws the assignment. Minimum stabilization has priority, and partial shortages end only the extra supply.
 - Developer-only balance: `discipline.mastery >= 0.85`, `control >= 0.8`, stability >= 0.8 and effective output >= 5 ME/s. The factor is capped at 3 and equals `1 + 0.75 × mastery × control × stability × ln(1 + additional / max(minimum, 0.01))`; additional power is capped at 20 ME/s. Optional `advancedControl` settings override these values. The new veteran scenario has a qualified profile; older saves without a profile retain ordinary eligibility.
+- `Modify.Incorporate` is an explicit boundary crossing. Temporary kilograms vanish first; verified compatible permanent liquid Water may be retained at an assembly and conditioning cost. Direct or temporal increases of living mass are rejected. Condition healing remains supported.
+- Living entities retain world or unverified legacy provenance. Nonmatter physical blueprint copies become temporary projections with paid creation, supplier upkeep, and abstract condition-based impact failure. They carry no energy store or biological authority.
 
 ## Known issues and limits
 
-- Collision proxies are world-aligned boxes for solid classical matter at constant velocity. Curved shapes use bounding boxes, round sections use representative axial strength, and nonclassical time/space, sustained acceleration, liquids, living bodies, friction and rotation are outside the current contact approximation. Portal travel keeps its existing endpoint teleport behavior. Stationary initial overlaps are permitted. Simultaneous event processing is bounded.
+- Collision proxies are world-aligned boxes for solid classical matter, living bodies and projections at constant velocity. Curved shapes use bounding boxes, round sections use representative axial strength, and nonclassical time/space, sustained acceleration, liquids, friction and rotation are outside the current contact approximation. Portal travel keeps its existing endpoint teleport behavior. Stationary initial overlaps are permitted. Simultaneous event processing is bounded.
+- Biological boundaries are explicit events: overlap or external impact is not intake. No anatomy, metabolism, tissue regeneration, clone intelligence or fluid contact simulation. Old living records without provenance are unverified legacy bodies; direct sandbox edits remain trusted laboratory controls.
 - Structural coefficients, fatigue and advanced control thresholds are provisional simulation approximations. No fragment generation or mastery progression system yet.
 - Unrelated editor, storage, launcher and Vite changes exist in the working tree. Keep them outside milestone commits.
 

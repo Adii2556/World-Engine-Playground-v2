@@ -2,6 +2,7 @@ import { defaults, type Material } from './materials'
 import { removeEntity, type Entity, type Geometry, type World } from './model'
 import { resolveBody } from './geometry'
 import { finite } from './units'
+import { biologicalProfile } from './biology'
 
 const strengths = {
   Tension: 'TensileStrengthPa', Compression: 'CompressiveStrengthPa',
@@ -31,6 +32,10 @@ export function solidMatter(e: Entity, material?: Material): material is Materia
     (material.BoilingPointC === undefined || e.Temperature < material.BoilingPointC)
 }
 
+export function loadBearing(e: Entity, material?: Material): material is Material {
+  return solidMatter(e, material) || (e.Mass > 0 && material !== undefined && biologicalProfile(e) === material)
+}
+
 export function structuralStrength(e: Entity, material: Material, mode: Mode) {
   const preset = Object.hasOwn(defaults, e.Material) ? defaults[e.Material] : undefined
   return material[strengths[mode]] ?? (preset?.State === 'solid' ? preset[strengths[mode]] : undefined)
@@ -38,8 +43,8 @@ export function structuralStrength(e: Entity, material: Material, mode: Mode) {
 
 export function structuralLoad(e: Entity, material: Material | undefined, forceN: number, mode: string,
   axis?: string, leverArm?: number, contactArea?: number, controlFactor = 1) {
-  if (!solidMatter(e, material))
-    throw Error('A structural load requires solid ordinary matter with positive mass.')
+  if (!loadBearing(e, material))
+    throw Error('A structural load requires a supported solid body with positive mass.')
   if (!Object.hasOwn(strengths, mode)) throw Error('Load mode must be Tension, Compression, Shear or Bending.')
   axis ??= ['Cylinder', 'Cone'].includes(e.Geometry.shape) ? 'Z' : 'X'
   if (!['X', 'Y', 'Z'].includes(axis)) throw Error('Load axis must be X, Y or Z.')
@@ -54,7 +59,7 @@ export function structuralLoad(e: Entity, material: Material | undefined, forceN
   const conditionBefore = finite(e.Condition, 'Structural condition', 0, 1)
   const tempFactor = finite(material.TemporaryStrengthFactor ?? 0.775, 'Temporary strength factor', 0.75, 0.8)
   const source = e.provenance
-  const knownPermanent = source?.origin === 'world' || source?.origin === 'reconstructed'
+  const knownPermanent = e.kind === 'living' || source?.origin === 'world' || source?.origin === 'reconstructed'
   const addedKg = source?.additions?.reduce((sum, share) => sum + share.massKg, 0) ?? 0
   const temporaryFraction = knownPermanent ? Math.min(1, addedKg / e.Mass) : 1
   const strengthFactor = 1 - temporaryFraction * (1 - tempFactor)

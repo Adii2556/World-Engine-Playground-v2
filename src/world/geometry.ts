@@ -65,7 +65,7 @@ export function resolveBody(kind: string, base: Body, changes: Partial<Body>): B
   let Density = finite(changes.Density ?? base.Density, 'Density', 0)
   let Mass = finite(changes.Mass ?? base.Mass, 'Mass', 0)
   let { Volume } = measure(Geometry)
-  if (kind === 'matter') {
+  if (kind === 'matter' || kind === 'projection') {
     if (changes.Geometry || changes.Mass === undefined) {
       // An explicit mass and geometry determine the otherwise unspecified density.
       if (changes.Geometry && changes.Mass !== undefined && changes.Density === undefined && Volume > 0)
