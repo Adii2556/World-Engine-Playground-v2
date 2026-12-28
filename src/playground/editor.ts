@@ -33,6 +33,7 @@ import {
   helpers,
   materials,
   fields,
+  energyFields,
   units,
   directions,
 } from '../language/catalog'
@@ -79,6 +80,65 @@ export const signature = (name: string) => {
         s.result
     : name
 }
+const namespaces = new Set(
+  Object.keys(signatures)
+    .filter((k) => k.includes('.'))
+    .map((k) => k.split('.')[0]),
+)
+const memberOptions = [
+  ...Object.keys(fields).map((label) => ({
+    label,
+    type: 'property',
+    detail: fields[label] + (units[label] ? ' · ' + units[label] : ''),
+    boost: 2,
+  })),
+  { label: 'Energy', type: 'property', detail: 'EnergyRef', boost: 2 },
+  ...['First', 'Last', 'Count'].map((label) => ({
+    label,
+    type: 'property',
+    detail: label === 'Count' ? 'Number' : 'Element',
+    boost: 1,
+  })),
+  ...['Status', 'Value', 'Error', 'Progress'].map((label) => ({
+    label,
+    type: 'property',
+    detail: 'Envelope',
+  })),
+]
+const energyMemberOptions = energyFields.map((label) => ({
+  label,
+  type: 'property',
+  detail: 'Number',
+}))
+function enclosingCall(prefix: string) {
+  let depth = 0
+  let inString = false
+  let lastComma = -1
+  for (let i = prefix.length - 1; i >= 0; i--) {
+    const ch = prefix[i]
+    if (ch === '"' && prefix[i - 1] !== '\\') {
+      inString = !inString
+      continue
+    }
+    if (inString) continue
+    if (ch === ')') depth++
+    else if (ch === '(') {
+      if (depth > 0) depth--
+      else {
+        const before = prefix.slice(0, i).match(/([A-Za-z][\w.]*)$/)
+        if (!before) return null
+        const tail = prefix.slice(lastComma === -1 ? i + 1 : lastComma + 1)
+        if (!/^\s*\w*$/.test(tail)) return null
+        return { name: before[1], args: prefix.slice(i + 1) }
+      }
+    } else if (ch === ',' && depth === 0 && lastComma === -1) {
+      lastComma = i
+    } else if ((ch === '{' || ch === '}') && depth === 0) {
+      return null
+    }
+  }
+  return null
+}
 const options = Object.keys(signatures).map((label) => ({
   label,
   type: 'function',
@@ -96,28 +156,50 @@ const names = [
     ...Object.values(signatures).flatMap((s) => s.params.map((p) => p.name)),
   ]),
 ].map((label) => ({ label, type: 'variable', detail: units[label] ?? '' }))
-function complete(ctx: CompletionContext) {
-  const word = ctx.matchBefore(/[A-Za-z_][\w.]*$/)
+export function complete(ctx: CompletionContext) {
+  const dot = ctx.matchBefore(
+    /(?:[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*|[)\]])\.(\w*)$/,
+  )
+  if (dot) {
+    const lastDot = dot.text.lastIndexOf('.')
+    const base = dot.text.slice(0, lastDot)
+    const partial = dot.text.slice(lastDot + 1)
+    if (namespaces.has(base)) {
+      return {
+        from: dot.from,
+        options: options.filter((o) => o.label.startsWith(base + '.')),
+        validFor: /^[A-Za-z_][\w.]*$/,
+      }
+    }
+    const isEnergy = base === 'Energy' || base.endsWith('.Energy')
+    return {
+      from: ctx.pos - partial.length,
+      options: isEnergy ? energyMemberOptions : memberOptions,
+      validFor: /^\w*$/,
+    }
+  }
+  const word = ctx.matchBefore(/[A-Za-z_]\w*$/)
   const prefix = ctx.state.sliceDoc(Math.max(0, ctx.pos - 500), ctx.pos)
-  const open = prefix.match(/([A-Za-z][\w.]*)\(([^(){}]*)$/)
+  const open = enclosingCall(prefix)
   const native =
-    open && Object.hasOwn(signatures, open[1]) ? signatures[open[1]] : undefined
-  const parameterPosition = open && /(?:^|,)\s*\w*$/.test(open[2])
-  const params =
-    native && parameterPosition
-      ? native.params
-          .filter((p) => !open![2].includes(p.name + '='))
-          .map((p) => ({
-            label: p.name + '=',
-            type: 'property',
-            detail: p.type + (units[p.name] ? ' · ' + units[p.name] : ''),
-            boost: 5,
-          }))
-      : []
+    open && Object.hasOwn(signatures, open.name)
+      ? signatures[open.name]
+      : undefined
+  const params = native
+    ? native.params
+        .filter((p) => !open!.args.includes(p.name + '='))
+        .map((p) => ({
+          label: p.name + '=',
+          type: 'property',
+          detail: p.type + (units[p.name] ? ' · ' + units[p.name] : ''),
+          boost: 5,
+        }))
+    : []
   if (!word && !ctx.explicit && !params.length) return null
   return {
     from: word?.from ?? ctx.pos,
     options: [...params, ...options, ...names],
+    validFor: /^\w*$/,
   }
 }
 const palette = HighlightStyle.define([

@@ -1,0 +1,9 @@
+# Thermal exchange
+# Create a sample and raise its temperature.
+
+sample = Create(Water, Quantity=1)
+
+Modify(sample.Temperature, 100)
+
+temperature = Observe(sample.Temperature)
+Print(temperature)

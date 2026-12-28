@@ -25,7 +25,7 @@ export function prepareSupplyLoss(w: World, e: Entity, supplier: string) {
   return () => { Object.assign(e, body, { provenance }) }
 }
 
-function supplyGroups(e: Entity): Share[][] {
+export function supplyGroups(e: Entity): Share[][] {
   const source = e.provenance
   if (!source) return []
   const additions = source.additions ?? []
@@ -34,6 +34,12 @@ function supplyGroups(e: Entity): Share[][] {
   const baseMass = Math.max(0, e.Mass - extraMass)
   if (baseMass === 0 && additions.length) return [additions]
   return [[{ supplier: source.supplier, massKg: baseMass }, ...additions]]
+}
+
+export function stabilizationPower(e: Entity, massKg: number, settings: Settings) {
+  const coefficient = settings.materials[e.Material]?.StabilizationWPerKg ?? DEFAULT_STABILIZATION_W_PER_KG
+  if (massKg === 0 || coefficient === 0) return 0
+  return finite(massKg * coefficient, 'Stabilization power (W)', Number.MIN_VALUE)
 }
 
 // Remove roundoff when a previously funded interval ends exactly at a limit.
@@ -100,12 +106,12 @@ export function planStabilization(w: World, settings: Settings): SupplyPlan {
         const failure = (reason: string) => ({ ...plannedDraws, duration: 0, loss: { target: e.Identity, supplier, reason } })
         if (!pool) return failure('supplier unavailable')
         if (e.Condition <= 0) return failure('target condition exhausted')
-        const coefficient = settings.materials[e.Material]?.StabilizationWPerKg ?? DEFAULT_STABILIZATION_W_PER_KG
-        if (massKg === 0 || coefficient === 0) continue
-        if (pool.Efficiency === 0 || pool.Current < pool.VitalReserve) return failure('supplier unavailable')
         let rate: number
         try {
-          rate = joulesToME(finite(massKg * coefficient, 'Stabilization power (W)', Number.MIN_VALUE), pool.Efficiency)
+          const power = stabilizationPower(e, massKg, settings)
+          if (power === 0) continue
+          if (pool.Efficiency === 0 || pool.Current < pool.VitalReserve) return failure('supplier unavailable')
+          rate = joulesToME(power, pool.Efficiency)
         } catch {
           return failure('stabilization rate outside numeric range')
         }

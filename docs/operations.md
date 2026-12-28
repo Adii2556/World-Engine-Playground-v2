@@ -17,8 +17,8 @@ Arguments use their declared order or case-sensitive names. A question mark mark
 | `Count(Items List)` | `Number` | Number of items in a list. |
 | `First(Items List)` | `Element` | First item of a nonempty list. |
 | `Last(Items List)` | `Element` | Last item of a nonempty list. |
-| `Spatial(Region Entity, Transformation String, Factor? Number, Destination? Entity, Precision? Number)` | `SpatialState` | Apply a spatial transformation to an anchor. |
-| `Temporal(Target Entity, Transformation String, Rate? Number, Precision? Number)` | `TemporalState` | Apply a local temporal transformation. |
+| `Spatial(Region Entity, Transformation String, Factor? Number, Destination? Entity, Precision? Number)` | `SpatialState` | Apply a supplied spatial transformation to an anchor. Connect uses Destination; Compress and Expand use Factor. |
+| `Temporal(Target Entity, Transformation String, Rate? Number, Precision? Number)` | `TemporalState` | Apply a supplied local time transformation. Accelerate and Decelerate use Rate; Freeze uses zero. |
 | `Observe(Property Property, Precision? Number)` | `Observed` | Read a live property and pay observation cost. |
 | `Create(Source Source, Quantity? Number, Mass? Number, Name? String, Position? Vector, Geometry? Geometry, Radius? Number, Diameter? Number, Temperature? Number, Velocity? Vector, Acceleration? Vector, Speed? Number, Direction? Vector, Density? Number, Pressure? Number, Angle? Number, Precision? Number, Duration? Number, RawMaterials? List:Entity)` | `Entity` | Instantiate a material or blueprint. Supplying compatible permanent stock reconstructs a permanent object. |
 | `Destroy(Target Entity, Precision? Number)` | `Void` | Remove an entity from the world. |
@@ -35,19 +35,19 @@ Arguments use their declared order or case-sensitive names. A question mark mark
 | `Modify.Move(Target Entity, Offset Vector, Precision? Number)` | `Entity` | Translate an entity by a world-space offset. |
 | `Modify.Rotate(Target Entity, Angle Number, Precision? Number)` | `Entity` | Rotate around the vertical axis in degrees. |
 | `Modify.Transform(Target Entity, Geometry Geometry, Precision? Number)` | `Entity` | Replace geometry while preserving identity. |
-| `Modify.ReassignExecutor(Target Entity)` | `Entity` | Explicitly hand this activation to another compatible executor. |
+| `Modify.ReassignExecutor(Target Entity)` | `Entity` | Hand this activation to another compatible executor. Existing supply obligations retain their suppliers. |
 | `Modify.Bind(Target Entity)` | `Entity` | Prevent the target executor from voluntarily withdrawing. |
 | `Modify.Unbind(Target Entity)` | `Entity` | Remove the withdrawal binding. |
 | `Modify.TransferEnergy(Target Entity, Amount Number, Precision? Number)` | `Number` | Transfer from Self with storage and rate limits. |
-| `Spatial.Connect(Target Entity, Destination Entity, Precision? Number)` | `SpatialState` | Connect two distinct anchors. |
-| `Spatial.Compress(Target Entity, Factor Number, Precision? Number)` | `SpatialState` | Compress local travel distances around an anchor. |
-| `Spatial.Expand(Target Entity, Factor Number, Precision? Number)` | `SpatialState` | Expand local travel distances around an anchor. |
-| `Spatial.Isolate(Target Entity, Precision? Number)` | `SpatialState` | Isolate an anchor from portal travel. |
-| `Temporal.Record(Target Entity, Precision? Number)` | `Record` | Record physical state for local restoration. |
-| `Temporal.Reverse(State Record, Precision? Number)` | `Entity` | Restore a living reference to its recorded physical state. |
-| `Temporal.Freeze(Target Entity, Precision? Number)` | `TemporalState` | Set local time rate to zero. |
-| `Temporal.Accelerate(Target Entity, Rate Number, Precision? Number)` | `TemporalState` | Increase local simulated time progression. |
-| `Temporal.Decelerate(Target Entity, Rate Number, Precision? Number)` | `TemporalState` | Reduce local simulated time progression. |
+| `Spatial.Connect(Target Entity, Destination Entity, Precision? Number)` | `SpatialState` | Connect two distinct anchors. Setup depends on span at casting; the supplier sustains the portal on the world clock. |
+| `Spatial.Compress(Target Entity, Factor Number, Precision? Number)` | `SpatialState` | Compress the anchor’s travel by Factor (at least 1). A factor of 1 ends its scale supply. |
+| `Spatial.Expand(Target Entity, Factor Number, Precision? Number)` | `SpatialState` | Expand the anchor’s travel by Factor (at least 1). A factor of 1 ends its scale supply. |
+| `Spatial.Isolate(Target Entity, Precision? Number)` | `SpatialState` | Isolate an anchor from portal travel and supported classical contacts while supplied. |
+| `Temporal.Record(Target Entity, Precision? Number)` | `Record` | Record the entity’s physical state for paid local restoration. |
+| `Temporal.Reverse(State Record, Precision? Number)` | `Entity` | Restore the original existing entity’s recorded physical state. Pay for elapsed time, displacement and physical changes. |
+| `Temporal.Freeze(Target Entity, Precision? Number)` | `TemporalState` | Set local time rate to zero while supplied. World-clock upkeep continues. |
+| `Temporal.Accelerate(Target Entity, Rate Number, Precision? Number)` | `TemporalState` | Set supplied local time rate to at least 1. Rate 1 ends time supply; recovery is capped at normal time. |
+| `Temporal.Decelerate(Target Entity, Rate Number, Precision? Number)` | `TemporalState` | Set supplied local time rate between 0 and 1. Rate 1 ends time supply. |
 | `Print(Value Printable)` | `Void` | Print an ordinary value in the console. |
 | `Observe.Search(Name? String, Radius? Number, Identity? String, Precision? Number)` | `List:Entity` | Search the world by name and optional distance. |
 | `Sphere(Radius Number)` | `Geometry` | Construct Sphere geometry in metres. |

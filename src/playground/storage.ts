@@ -1,5 +1,6 @@
 import {
   defaultSettings,
+  spacetimeDefaults,
   validateSettings,
   type Settings,
 } from '../engine/costs'
@@ -9,6 +10,8 @@ import { validateProvenance, type MatterProvenance } from '../world/provenance'
 import { scenario, scenarioNames, type Spell } from '../scenarios/library'
 import { dialog, el, esc, ic } from './ui'
 import { localEffects } from '../world/spacetime'
+import { DEFAULT_MATERIALIZATION_J_PER_KG, DEFAULT_RECONSTRUCTION_J_PER_KG, DEFAULT_STABILIZATION_W_PER_KG,
+  thermalDefaults, type Material } from '../world/materials'
 type Tab = { id: string; name: string; source: string }
 type Workspace = {
   tabs: Tab[]
@@ -20,7 +23,7 @@ type Workspace = {
   settings: Settings
   font: number
 }
-export function validateWorld(w: World) {
+export function validateWorld(w: World, fallbackRules?: Settings) {
   if (
     !w ||
     w.version !== 2 ||
@@ -32,7 +35,8 @@ export function validateWorld(w: World) {
     (w.executor !== '' && !w.entities[w.executor]?.Energy)
   )
     throw Error('Invalid version 2 scenario or missing executor.')
-  const rules = w.rules && validateSettings(structuredClone(w.rules))
+  const sourceRules = w.rules ?? fallbackRules
+  const rules = sourceRules && validateSettings(structuredClone(sourceRules))
   if (w.geometryVersion !== undefined && w.geometryVersion !== 1)
     throw Error('Unsupported world geometry version.')
   const legacy = w.geometryVersion === undefined
@@ -211,24 +215,23 @@ export async function importBlueprint(world: World) {
   return f.name
 }
 const key = 'world-engine.workspace.v2'
+export function validateWorkspace(s: Workspace & { version: 2 }): Workspace {
+  if (!s || s.version !== 2 || !Array.isArray(s.tabs) || !s.tabs.every(validTab) ||
+      !s.tabs.some(t => t.id === s.active) || !Array.isArray(s.library) || !s.library.every(validTab) ||
+      !Array.isArray(s.scenarios)) throw Error('Invalid version 2 workspace.')
+  const fallbackRules = validateSettings(structuredClone(s.settings))
+  validateWorld(s.world, fallbackRules)
+  validateWorld(s.baseline, fallbackRules)
+  for (const world of s.scenarios) validateWorld(world, fallbackRules)
+  // A world with its own rules uses them for both simulation and editor controls.
+  s.settings = structuredClone(s.world.rules!)
+  return s
+}
 export function loadWorkspace(): Workspace | undefined {
   try {
     const raw = localStorage.getItem(key)
     if (!raw) return
-    const s = JSON.parse(raw)
-    if (
-      s.version !== 2 ||
-      !Array.isArray(s.tabs) ||
-      !s.tabs.some((t: Tab) => t.id === s.active) ||
-      !s.tabs.every(validTab) ||
-      !s.library.every(validTab)
-    )
-      return
-    validateWorld(s.world)
-    validateWorld(s.baseline)
-    s.scenarios.forEach(validateWorld)
-    validateSettings(s.settings)
-    return s
+    return validateWorkspace(JSON.parse(raw))
   } catch {
     return
   }
@@ -240,7 +243,15 @@ const validTab = (t: Tab) =>
   typeof t.name === 'string' &&
   typeof t.source === 'string'
 export function saveWorkspace(s: Workspace) {
-  localStorage.setItem(key, JSON.stringify({ version: 2, ...s }))
+  const payload = JSON.stringify({ version: 2, ...s })
+  localStorage.setItem(key, payload)
+  if (typeof location !== 'undefined' && location.protocol.startsWith('http')) {
+    fetch('/__workspace/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+    }).catch(() => {})
+  }
 }
 export function exportFile(name: string, data: unknown) {
   const a = document.createElement('a'),
@@ -339,7 +350,7 @@ export function manage({
       if (!f) return
       if (f.version !== 2 || f.kind !== 'scenario')
         throw Error('Choose a version 2 scenario file.')
-      bank.push(validateWorld(f.world))
+      bank.push(validateWorld(f.world, settings))
       changed()
     } catch (e) {
       el('scene-error').textContent = (e as Error).message
@@ -352,16 +363,54 @@ export function settingsPanel(
 ) {
   const numberField = (label: string, path: string, min = 0) =>
     '<label>' + esc(label) + '<input type="number" min="' + min + '" step="any" required data-law="' + path + '"></label>'
+  const overheadLabels = {
+    magnitude: 'Legacy magnitude fee (ME/unit)', quantity: 'Legacy quantity fee (ME/unit)', complexity: 'Task complexity (ME/unit)',
+    precision: 'Precision (ME/level/channel)', duration: 'Duration fee (ME/s)', resistance: 'Resistance fee (ME/unit)',
+    maintenance: 'Duration-based maintenance fee (ME/s)', information: 'Information (ME/unit)',
+    momentumJPerNs: 'Momentum control (J per N·s)',
+  }
+  const spacetimeLabels: Record<keyof typeof spacetimeDefaults, string> = {
+    portalJPerMeter: 'Portal span (J/m)', spatialScaleJPerDoubling: 'Spatial scale (J/doubling)',
+    spatialIsolationJ: 'Isolation (J/anchor)', temporalRateJPerUnit: 'Local time rate (J/unit)',
+    temporalReverseJPerSecond: 'Reversal age (J/s)', temporalReverseJPerMeter: 'Reversal displacement (J/m)',
+    spacetimeUpkeepPerSecond: 'Spacetime upkeep fraction (1/s)',
+  }
+  type MaterialField = { key: keyof Material; label: string; fallback?: number; min?: number }
+  const matterFields: MaterialField[] = [
+    { key: 'MaterializationJPerKg', label: 'Materialization (J/kg)', fallback: DEFAULT_MATERIALIZATION_J_PER_KG },
+    { key: 'StabilizationWPerKg', label: 'Stabilization (W/kg)', fallback: DEFAULT_STABILIZATION_W_PER_KG },
+    { key: 'ReconstructionJPerKg', label: 'Reconstruction (J/kg)', fallback: DEFAULT_RECONSTRUCTION_J_PER_KG },
+    { key: 'SpecificHeatJPerKgK', label: 'Specific heat (J/kg·K)' },
+    { key: 'CoolingWorkRatio', label: 'Cooling work ratio', fallback: thermalDefaults.CoolingWorkRatio },
+    { key: 'MeltingPointC', label: 'Melting point (°C)', min: -273.15 },
+    { key: 'FusionJPerKg', label: 'Fusion heat (J/kg)' },
+    { key: 'BoilingPointC', label: 'Boiling point (°C)', min: -273.15 },
+    { key: 'VaporizationJPerKg', label: 'Vaporization heat (J/kg)' },
+    { key: 'TensileStrengthPa', label: 'Tensile strength (Pa)' },
+    { key: 'CompressiveStrengthPa', label: 'Compressive strength (Pa)' },
+    { key: 'ShearStrengthPa', label: 'Shear strength (Pa)' },
+    { key: 'FlexuralStrengthPa', label: 'Flexural strength (Pa)' },
+    { key: 'TemporaryStrengthFactor', label: 'Temporary strength factor', fallback: 0.775, min: 0.75 },
+    { key: 'DamageThresholdRatio', label: 'Damage threshold ratio', fallback: 0.3 },
+    { key: 'DamageCoefficient', label: 'Damage coefficient', fallback: 0.15 },
+  ]
+  const phenomenonFields: MaterialField[] = [
+    { key: 'PhenomenonJPerM2', label: 'Reference phenomenon energy (J/m²)', fallback: thermalDefaults.PhenomenonJPerM2 },
+    { key: 'PhenomenonTemperatureExponent', label: 'Temperature exponent', fallback: thermalDefaults.PhenomenonTemperatureExponent },
+  ]
   dialog(
     'Magical laws',
-    '<form id="laws-form"><h3>Energy and recovery</h3><div class="law-fields">' +
+    '<form id="laws-form"><h3>Energy and recovery</h3><p class="law-note">1 ME = 5,000 J. Physical supply also depends on caster efficiency. The world clock charges active upkeep.</p><div class="law-fields">' +
       '<label>Pricing policy<select data-law="cost.mode"><option>additive</option><option>scaled</option></select></label>' +
       numberField('Seconds per recovery cycle', 'recoveryPeriod') + numberField('Growth per cycle', 'growthPerCycle') +
-      '</div><details><summary>Operation fees and coefficients</summary><div class="law-fields">' +
-      Object.keys(defaultSettings.cost.operation).map(k => numberField(k + ' base fee', 'cost.operation.' + k)).join('') +
-      Object.entries(defaultSettings.cost).filter(([,v]) => typeof v === 'number').map(([k]) =>
-        numberField(k === 'momentumJPerNs' ? 'Momentum control (J per N·s)' : k + ' coefficient', 'cost.' + k)).join('') +
-      '</div></details><h3>Complexity tiers</h3><div class="law-fields">' +
+      '</div><details><summary>Casting fees and control</summary><div class="law-fields">' +
+      Object.keys(defaultSettings.cost.operation).map(k => numberField(k + ' base fee (ME)', 'cost.operation.' + k)).join('') +
+      Object.entries(overheadLabels).map(([k,label]) => numberField(label, 'cost.' + k)).join('') +
+      '</div></details><details><summary>Spatial and temporal energy</summary><p class="law-note">Setup work is priced in joules. The upkeep fraction sets delivered watts for new or recast effects.</p><div class="law-fields">' +
+      Object.entries(spacetimeLabels).map(([k,label]) => numberField(label, 'cost.' + k)).join('') +
+      '</div></details><details><summary>Material energy and structural condition</summary><label>Material to configure<select id="law-material"></select></label>' +
+      '<p class="law-note">Optional fields can be cleared. The placeholder shows the fallback when defined. Advanced JSON includes all definitions.</p><div id="material-fields" class="law-fields"></div>' +
+      '</details><h3>Complexity tiers</h3><div class="law-fields">' +
       numberField('Tier II minimum score', 'tiers.intermediate') + numberField('Tier III minimum score', 'tiers.advanced') +
       '</div><details open><summary>Material definitions and advanced JSON</summary><label>Laboratory configuration<textarea spellcheck="false" id="config"></textarea></label></details>' +
       '<p id="config-error" role="alert"></p><div class="modal-actions"><button class="primary">Apply settings</button><button type="button" id="default-settings">Load defaults</button></div></form>',
@@ -369,11 +418,44 @@ export function settingsPanel(
   )
   const area = el<HTMLTextAreaElement>('config')
   const controls = Array.from(document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-law]'))
+  const materialSelect = el<HTMLSelectElement>('law-material')
+  function readDraft(): Settings {
+    const parsed = JSON.parse(area.value) as Settings
+    // Normalize legacy omissions when possible, while allowing a user to repair
+    // an invalid value using the corresponding control.
+    try { return validateSettings(structuredClone(parsed)) }
+    catch { return parsed }
+  }
+  function refreshMaterial(s: Settings) {
+    const name = materialSelect.value
+    const material = s.materials[name]
+    const fields = material?.kind === 'matter' ? matterFields : material?.kind === 'phenomenon' ? phenomenonFields : []
+    const container = el('material-fields')
+    container.innerHTML = fields.length ? fields.map(field =>
+      '<label>' + esc(field.label) + '<input type="number" min="' + (field.min ?? 0) + '" step="any" data-material-field="' + field.key + '"' +
+      (field.fallback !== undefined ? ' placeholder="' + field.fallback + '"' : ' placeholder="Optional"') +
+      ' value="' + esc(material[field.key] ?? '') + '"></label>').join('') : '<p class="law-note">No physical material coefficients apply to this energy form.</p>'
+    for (const input of container.querySelectorAll<HTMLInputElement>('[data-material-field]')) input.oninput = () => {
+      try {
+        const draft = readDraft(), definition = draft.materials[name]
+        const field = input.dataset.materialField!
+        if (!definition) throw Error('Choose a material in the current configuration.')
+        if (input.value === '') delete (definition as Record<string, unknown>)[field]
+        else (definition as Record<string, unknown>)[field] = input.valueAsNumber
+        area.value = JSON.stringify(draft, null, 2)
+        el('config-error').textContent = ''
+      } catch (e) { el('config-error').textContent = (e as Error).message }
+    }
+  }
   function refresh(s: Settings) {
     for (const input of controls) {
       const keys = input.dataset.law!.split('.')
       input.value = String(keys.reduce((v: any, k) => v[k], s))
     }
+    const selected = materialSelect.value
+    materialSelect.innerHTML = Object.keys(s.materials).map(name => '<option value="' + esc(name) + '">' + esc(name) + '</option>').join('')
+    if (Object.hasOwn(s.materials, selected)) materialSelect.value = selected
+    refreshMaterial(s)
   }
   function load(s: Settings) {
     area.value = JSON.stringify(s, null, 2)
@@ -387,12 +469,16 @@ export function settingsPanel(
       el('config-error').textContent = ''
     } catch (e) { el('config-error').textContent = (e as Error).message }
   }
+  materialSelect.onchange = () => {
+    try { refreshMaterial(readDraft()) }
+    catch (e) { el('config-error').textContent = (e as Error).message }
+  }
   for (const input of controls) input.oninput = () => {
     try {
-      const draft = JSON.parse(area.value)
+      const draft = readDraft()
       draft.tiers ??= { ...defaultSettings.tiers }
       const keys = input.dataset.law!.split('.'), key = keys.pop()!
-      const target = keys.reduce((v, k) => v[k], draft)
+      const target = keys.reduce<any>((v, k) => v[k], draft)
       target[key] = input instanceof HTMLInputElement ? input.valueAsNumber : input.value
       area.value = JSON.stringify(draft, null, 2)
       el('config-error').textContent = ''

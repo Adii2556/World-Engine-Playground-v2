@@ -88,7 +88,8 @@ export class Machine {
   steps = 0
   completed = 0
   spent = 0
-  readonly consumption = { components: {} as Record<string, number>, physicalJ: 0, heatRemovedJ: 0, kineticRemovedJ: 0, sent: 0, received: 0, loss: 0 }
+  readonly consumption = { components: {} as Record<string, number>, componentsJ: {} as Record<string, number>,
+    physicalJ: 0, heatRemovedJ: 0, kineticRemovedJ: 0, sent: 0, received: 0, loss: 0 }
   maxScale = 0
   readonly taskMetrics = { complexity: 0, information: 0, precision: 0 }
   rehearsalBlocked = false

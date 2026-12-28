@@ -60,3 +60,16 @@ test('edits sandbox properties atomically and compiles a new spell tab', async (
   await page.getByRole('button', { name: 'Compile', exact: true }).click()
   await expect(page.locator('#runtime-state')).toHaveText('Compiled')
 })
+
+test('shows property suggestions after typing a dot on Target', async ({
+  page,
+}) => {
+  await page.goto(new URL('../../dist/index.html', import.meta.url).href)
+  const editor = page.getByLabel('Spell source')
+  await editor.click()
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type('pos = Observe(Target.')
+  const tooltip = page.locator('.cm-tooltip-autocomplete')
+  await expect(tooltip).toBeVisible()
+  await expect(tooltip).toContainText('Position')
+})

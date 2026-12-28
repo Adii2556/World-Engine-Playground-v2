@@ -128,8 +128,13 @@ export function prepareCharge(
   for (const [component, fee] of Object.entries(breakdown)) {
     components[component] = finite((components[component] ?? 0) + fee, component + ' fees', 0)
   }
+  const componentsJ = { ...ledger.componentsJ }
+  for (const [component, joules] of Object.entries(quoted.componentsJ)) {
+    componentsJ[component] = finite((componentsJ[component] ?? 0) + joules, component + ' work (J)', 0)
+  }
   const consumption = {
     components,
+    componentsJ,
     physicalJ: finite(ledger.physicalJ + quoted.physicalJ, 'Accumulated physical work', 0),
     heatRemovedJ: finite(ledger.heatRemovedJ + quoted.heatRemovedJ, 'Accumulated heat removed', 0),
     kineticRemovedJ: finite(ledger.kineticRemovedJ + quoted.kineticRemovedJ, 'Accumulated kinetic energy removed', 0),

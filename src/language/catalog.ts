@@ -101,12 +101,12 @@ export const signatures: Record<string, Signature> = {
   Spatial: sig(
     'Region:Entity Transformation:String Factor?:Number Destination?:Entity Precision?:Number',
     'SpatialState',
-    'Apply a spatial transformation to an anchor.',
+    'Apply a supplied spatial transformation to an anchor. Connect uses Destination; Compress and Expand use Factor.',
   ),
   Temporal: sig(
     'Target:Entity Transformation:String Rate?:Number Precision?:Number',
     'TemporalState',
-    'Apply a local temporal transformation.',
+    'Apply a supplied local time transformation. Accelerate and Decelerate use Rate; Freeze uses zero.',
   ),
   Observe: sig(
     'Property:Property Precision?:Number',
@@ -177,7 +177,7 @@ export const signatures: Record<string, Signature> = {
   'Modify.ReassignExecutor': sig(
     'Target:Entity',
     'Entity',
-    'Explicitly hand this activation to another compatible executor.',
+    'Hand this activation to another compatible executor. Existing supply obligations retain their suppliers.',
   ),
   'Modify.Bind': sig(
     'Target:Entity',
@@ -197,47 +197,47 @@ export const signatures: Record<string, Signature> = {
   'Spatial.Connect': sig(
     'Target:Entity Destination:Entity Precision?:Number',
     'SpatialState',
-    'Connect two distinct anchors.',
+    'Connect two distinct anchors. Setup depends on span at casting; the supplier sustains the portal on the world clock.',
   ),
   'Spatial.Compress': sig(
     'Target:Entity Factor:Number Precision?:Number',
     'SpatialState',
-    'Compress local travel distances around an anchor.',
+    'Compress the anchor’s travel by Factor (at least 1). A factor of 1 ends its scale supply.',
   ),
   'Spatial.Expand': sig(
     'Target:Entity Factor:Number Precision?:Number',
     'SpatialState',
-    'Expand local travel distances around an anchor.',
+    'Expand the anchor’s travel by Factor (at least 1). A factor of 1 ends its scale supply.',
   ),
   'Spatial.Isolate': sig(
     'Target:Entity Precision?:Number',
     'SpatialState',
-    'Isolate an anchor from portal travel.',
+    'Isolate an anchor from portal travel and supported classical contacts while supplied.',
   ),
   'Temporal.Record': sig(
     'Target:Entity Precision?:Number',
     'Record',
-    'Record physical state for local restoration.',
+    'Record the entity’s physical state for paid local restoration.',
   ),
   'Temporal.Reverse': sig(
     'State:Record Precision?:Number',
     'Entity',
-    'Restore a living reference to its recorded physical state.',
+    'Restore the original existing entity’s recorded physical state. Pay for elapsed time, displacement and physical changes.',
   ),
   'Temporal.Freeze': sig(
     'Target:Entity Precision?:Number',
     'TemporalState',
-    'Set local time rate to zero.',
+    'Set local time rate to zero while supplied. World-clock upkeep continues.',
   ),
   'Temporal.Accelerate': sig(
     'Target:Entity Rate:Number Precision?:Number',
     'TemporalState',
-    'Increase local simulated time progression.',
+    'Set supplied local time rate to at least 1. Rate 1 ends time supply; recovery is capped at normal time.',
   ),
   'Temporal.Decelerate': sig(
     'Target:Entity Rate:Number Precision?:Number',
     'TemporalState',
-    'Reduce local simulated time progression.',
+    'Set supplied local time rate between 0 and 1. Rate 1 ends time supply.',
   ),
   Print: sig(
     'Value:Printable',

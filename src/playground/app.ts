@@ -5,6 +5,7 @@ import { Fault, type Program } from '../language/ast'
 import { signatures, units } from '../language/catalog'
 import { estimateProgram, Machine, show, type Entry } from '../engine/runtime'
 import { defaultSettings, type Settings } from '../engine/costs'
+import { outputCapacity } from '../engine/energy'
 import { add, available, knowsMaterial, type World, type Entity } from '../world/model'
 import { advance } from '../world/simulation'
 import { resolveBody } from '../world/geometry'
@@ -20,6 +21,7 @@ import { SpellEditor, signature } from './editor'
 import { btn, dialog, el, esc, format, ic, type Icon } from './ui'
 import { undo, redo } from '@codemirror/commands'
 import { Viewport } from './viewport'
+import { feeLabels, formatEnergy, physicalLabels, upkeepRequests, type CostSummary, type Upkeep } from './energy-view'
 import {
   loadWorkspace,
   saveWorkspace,
@@ -34,6 +36,8 @@ const saved = loadWorkspace()
 let world: World = saved?.world ?? scenario(),
   baseline: World = structuredClone(saved?.baseline ?? world),
   settings: Settings = saved?.settings ?? structuredClone(defaultSettings)
+world.rules ??= structuredClone(settings)
+baseline.rules ??= structuredClone(settings)
 let tabs: Tab[] = saved?.tabs ?? [{ ...spells[0] }],
   active = saved?.active ?? tabs[0].id,
   selected = world.executor
@@ -53,6 +57,7 @@ let program: Program | undefined,
   debugTab = 'Console',
   lastEstimate = 0,
   lastSave = saved ? 'Saved locally' : 'Local session'
+let lastPreview: (CostSummary & { caption: string }) | undefined
 let library: Spell[] = saved?.library ?? [],
   scenarioBank: World[] = saved?.scenarios ?? [],
   clock = 0,
@@ -83,11 +88,18 @@ el('app').innerHTML =
 const editor = new SpellEditor(el('editor'), active, tab().source, (value) => {
   tab().source = value
   program = undefined
+  const hadPreview = lastPreview !== undefined
+  estimateReady = false
+  lastPreview = undefined
   reportExecution = !!vm?.active
   diagnostic = undefined
   lastSave = 'Unsaved changes'
   renderTabs()
   renderStatus()
+  if (hadPreview) {
+    renderInspector()
+    renderBottom()
+  }
 })
 editor.font(font)
 const viewport = new Viewport(
@@ -196,6 +208,8 @@ function activate(id: string) {
   editor.font(font)
   diagnostic = undefined
   program = undefined
+  estimateReady = false
+  lastPreview = undefined
   renderAll()
 }
 function openSpell(id: string) {
@@ -272,6 +286,42 @@ function kv(label: string, val: string) {
     '</b></div>'
   )
 }
+function entityLabel(id: string) {
+  const e = world.entities[id]
+  return e ? e.Name + ' · ' + id : id + ' (missing)'
+}
+function upkeepCard(request: Upkeep, direction: 'received' | 'supplied') {
+  return '<div class="upkeep-entry"><strong>' + esc(request.label) + '</strong>' +
+    kv(direction === 'received' ? 'Supplier' : 'Target', direction === 'received' ?
+      entityLabel(request.supplier) : request.targets.map(entityLabel).join(' / ')) +
+    (request.label === 'Portal' && direction === 'received' ? kv('Anchors', request.targets.map(entityLabel).join(' / ')) : '') +
+    (request.massKg !== undefined ? kv('Supplied mass', formatEnergy(request.massKg) + ' kg') : '') +
+    kv('Delivered power', request.powerW === undefined ? 'Unavailable' : formatEnergy(request.powerW) + ' W') +
+    kv('Requested debit', request.rate === undefined ? 'Unavailable' : formatEnergy(request.rate) + ' ME/s') +
+    (request.issue ? '<small class="upkeep-warning">' + esc(request.issue) + '</small>' : '') + '</div>'
+}
+function renderUpkeep(e: Entity, entries: Upkeep[]) {
+  const received = entries.filter(x => x.targets.includes(e.Identity))
+  const supplied = entries.filter(x => x.supplier === e.Identity)
+  return '<p class="inspector-note">Requested world-clock rates at current supplier efficiency. Available balance and output determine actual funding.</p>' +
+    '<div class="inspector-subtitle">Received upkeep</div>' +
+    (received.length ? received.map(x => upkeepCard(x, 'received')).join('') : '<p class="inspector-note">No supplied spell effects.</p>') +
+    (e.Energy || supplied.length ? '<div class="inspector-subtitle">Supplied upkeep</div>' +
+      (supplied.length ? supplied.map(x => upkeepCard(x, 'supplied')).join('') : '<p class="inspector-note">No active obligations.</p>') : '')
+}
+function renderCostSummary(summary: CostSummary) {
+  const ledger = summary.consumption
+  return kv('Total casting fees', formatEnergy(summary.spent) + ' ME') +
+    kv('Physical work', formatEnergy(ledger.physicalJ) + ' J') +
+    Object.entries(ledger.componentsJ).filter(([,v]) => v > 0).map(([k,v]) => kv(physicalLabels[k] ?? k, formatEnergy(v) + ' J')).join('') +
+    (ledger.heatRemovedJ > 0 ? kv('Heat released to surroundings', formatEnergy(ledger.heatRemovedJ) + ' J') : '') +
+    (ledger.kineticRemovedJ > 0 ? kv('Kinetic energy dissipated', formatEnergy(ledger.kineticRemovedJ) + ' J') : '') +
+    '<div class="inspector-subtitle">Casting fee components (ME)</div>' +
+    Object.entries(ledger.components).map(([k,v]) => kv(feeLabels[k] ?? k, formatEnergy(v) + ' ME')).join('') +
+    kv('Principal sent', formatEnergy(ledger.sent) + ' ME') +
+    kv('Delivered', formatEnergy(ledger.received) + ' ME') +
+    kv('Transfer loss', formatEnergy(ledger.loss) + ' ME')
+}
 function renderInspector() {
   const e = world.entities[selected] ?? Object.values(world.entities)[0]
   if (!e) {
@@ -283,6 +333,9 @@ function renderInspector() {
   const p = e.Energy,
     executor = world.entities[vm?.active ? vm.executor : world.executor],
     en = executor?.Energy
+  const obligations = upkeepRequests(world, settings)
+  const executorObligations = obligations.filter(x => x.supplier === executor?.Identity)
+  const requestedME = executorObligations.reduce((sum, entry) => sum + (entry.rate ?? 0), 0)
   const choices = Object.values(world.entities)
     .map(
       (x) =>
@@ -304,7 +357,10 @@ function renderInspector() {
     kv('Position', e.Position.map(format).join(', ') + ' m') +
     kv('Temperature', format(e.Temperature) + ' °C') +
     kv('Mass', format(e.Mass) + ' kg') +
-    kv('Condition', format(e.Condition * 100) + '%')
+    kv('Condition', formatEnergy(e.Condition * 100) + '%') +
+    '<div class="condition-meter" role="meter" aria-label="Condition" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
+    e.Condition * 100 + '"><i style="width:' + e.Condition * 100 + '%"></i></div>' +
+    (e.Condition === 0 ? '<small class="upkeep-warning">Condition exhausted</small>' : '')
   const expanded = Array.from(el('inspector').querySelectorAll<HTMLDetailsElement>('details[open]')).map(d => d.className || d.id)
   el('inspector').innerHTML =
     '<div class="inspect-body"><div class="section-label">SELECTED ENTITY</div><div class="entity-title"><i>' +
@@ -314,7 +370,7 @@ function renderInspector() {
     '</select><small>' +
     esc(e.kind === 'living' ? 'Living entity' : e.kind) +
     '</small></div></div><div class="ins-tabs">' +
-    ['Properties', 'Effects']
+    ['Properties', 'Effects', 'Upkeep']
       .map(
         (t) =>
           '<button data-ins="' +
@@ -344,7 +400,7 @@ function renderInspector() {
             kv('Stability', format(p.Stability * 100) + '%')
           : '') +
         '</details>'
-      : kv('Withdrawal', e.bound ? 'Bound' : 'Free') +
+      : inspectorView === 'Upkeep' ? renderUpkeep(e, obligations) : kv('Withdrawal', e.bound ? 'Bound' : 'Free') +
         kv('Local time', format(e.TimeRate) + '×') +
         kv('Spatial scale', format(e.scale) + '×') +
         kv('Isolation', e.isolated ? 'Active' : 'Inactive') +
@@ -393,7 +449,8 @@ function renderInspector() {
         kv('Available', format(available(en)) + ' ME') +
         kv('Vital reserve', format(en.VitalReserve) + ' ME') +
         kv('Replenishment', '+' + format(en.Replenishment) + ' / cycle') +
-        kv('Output limit', format(en.Output) + ' / s') +
+        kv('Output limit', format(en.Output) + ' ME/s') +
+        kv('Effective output', formatEnergy(outputCapacity(executor)) + ' ME/s') +
         kv(
           'Output this second',
           format(
@@ -402,17 +459,17 @@ function renderInspector() {
               : 0,
           ) + ' ME',
         ) +
-        kv('Spell consumption', format(vm?.spent ?? 0) + ' ME') +
-        kv('Stabilization supplied', format(world.stabilizationPaid?.[executor.Identity] ?? 0) + ' ME') +
+        kv('Spell consumption', formatEnergy(vm?.spent ?? 0) + ' ME') +
+        kv('Requested upkeep', (Number.isFinite(requestedME) ? formatEnergy(requestedME) + ' ME/s' : 'Outside numeric range') +
+          (executorObligations.some(x => x.rate === undefined) ? ' + unavailable' : '')) +
+        kv('Stabilization supplied', formatEnergy(world.stabilizationPaid?.[executor.Identity] ?? 0) + ' ME') +
+        kv('Additional supply paid', formatEnergy(world.reinforcementPaid?.[executor.Identity] ?? 0) + ' ME') +
+        kv('Spacetime supply paid', formatEnergy(world.spacetimePaid?.[executor.Identity] ?? 0) + ' ME') +
         (vm ? '<details id="energy-detail"><summary>Consumption breakdown</summary>' +
           kv('Focused cast', '#' + casts.find(c => c.machine === vm)?.id + ' · ' + vm.executor) +
-          kv('Physical work', format(vm.consumption.physicalJ) + ' J') +
-          (vm.consumption.heatRemovedJ > 0 ? kv('Heat released to surroundings', format(vm.consumption.heatRemovedJ) + ' J') : '') +
-          (vm.consumption.kineticRemovedJ > 0 ? kv('Kinetic energy dissipated', format(vm.consumption.kineticRemovedJ) + ' J') : '') +
-          Object.entries(vm.consumption.components).map(([k,v]) => kv(k, format(v) + ' ME')).join('') +
-          kv('Principal sent', format(vm.consumption.sent) + ' ME') +
-          kv('Delivered', format(vm.consumption.received) + ' ME') +
-          kv('Transfer loss', format(vm.consumption.loss) + ' ME') + '</details>' : '') +
+          renderCostSummary(vm) + '</details>' : '') +
+        (lastPreview ? '<details id="estimate-detail"><summary>Estimated breakdown</summary><p class="inspector-note">' +
+          esc(lastPreview.caption) + '</p>' + renderCostSummary(lastPreview) + '</details>' : '') +
         kv(
           'Transfer sources',
           world.transfers
@@ -536,6 +593,9 @@ function renderAll() {
 }
 function compileCurrent() {
   const t = performance.now()
+  const hadPreview = lastPreview !== undefined
+  estimateReady = false
+  lastPreview = undefined
   try {
     program = compile(tab().source, {
       ...defaultModules,
@@ -545,7 +605,6 @@ function compileCurrent() {
     diagnostic = undefined
     editor.diagnostic()
     reportExecution = !!vm?.active
-    estimateReady = false
     message(
       'compile',
       'Compiled ' + tab().id + '.we in ' + compileMs.toFixed(2) + ' ms.',
@@ -577,6 +636,7 @@ function compileCurrent() {
     return false
   } finally {
     renderStatus()
+    if (hadPreview) renderInspector()
   }
 }
 function estimate() {
@@ -584,6 +644,10 @@ function estimate() {
   const preview = estimateProgram(program!, world, world.executor, { materials: settings.materials, policy: settings.cost })
   lastEstimate = preview.spent
   estimateReady = true
+  const outcome = preview.rehearsalBlocked ? 'Discovery required at line ' + preview.line :
+    preview.state === 'finished' ? 'Completed rehearsal' : 'Rehearsal stopped at line ' + preview.line
+  lastPreview = { spent: preview.spent, consumption: structuredClone(preview.consumption),
+    caption: outcome + ' · ' + world.executor + ' · T + ' + formatEnergy(world.time) + ' s' }
   message(
     'estimate',
     'Projected consumption: ' +
@@ -594,6 +658,8 @@ function estimate() {
     {
       classification: classify(program!, preview, settings.classification, settings.tiers),
       physicalJ: preview.consumption.physicalJ,
+      componentsJ: preview.consumption.componentsJ,
+      components: preview.consumption.components,
       heatRemovedJ: preview.consumption.heatRemovedJ,
       kineticRemovedJ: preview.consumption.kineticRemovedJ,
       operations: preview.logs
@@ -608,6 +674,8 @@ function estimate() {
         }),
     },
   )
+  renderInspector()
+  el<HTMLDetailsElement>('estimate-detail')?.setAttribute('open', '')
 }
 function sync() {
   if (!world.entities[world.executor])
@@ -682,14 +750,17 @@ function tick() {
 function resetTo(w: World) {
   clearTimeout(clock)
   world = structuredClone(w)
-  if (w.rules) settings = structuredClone(w.rules)
-  baseline = structuredClone(w)
+  settings = structuredClone(w.rules ?? settings)
+  world.rules = structuredClone(settings)
+  baseline = structuredClone(world)
   selected = w.executor
   casts.length = 0
   vm = undefined
   simRunning = false
   diagnostic = undefined
   program = undefined
+  estimateReady = false
+  lastPreview = undefined
   viewport.fit()
   message('system', 'Loaded ' + world.name + '.')
   renderAll()
@@ -703,7 +774,7 @@ function reference() {
       Object.entries(units)
         .map(([k, v]) => kv(k, v))
         .join('') +
-      '</details><details><summary>Simulation laws and limitations</summary><p>Self is the current executor. Energy above its vital reserve pays for completed operations. Binding prevents withdrawal. The experimental clock governs recovery. Local time and spatial anchors use simplified kinematics. Reverse restores recorded physical properties. Storage balances, identity, death and global causality cannot be rewound.</p></details><h3>Operations and helpers</h3>' +
+      '</details><details><summary>Energy, condition and upkeep</summary><p>1 ME = 5,000 J. Physical work is divided by executor efficiency to find the required supply. Casting fees, energy transfer and world-clock upkeep use the same available balance and output window.</p><p>Estimate spell cost rehearses a copy of the world. Open Estimated breakdown or Consumption breakdown in the energy monitor for joules by work component and ME fees. The Properties tab shows condition. Upkeep shows delivered watts, supplier and requested ME/s. A shortage can remove temporary matter or end an individual effect.</p><p>Laboratory settings exposes material energy, strength, casting and spacetime coefficients. Use Step clock or Play clock to advance motion and upkeep.</p></details><details><summary>Simulation laws and limitations</summary><p>Self is the current executor. Energy above its vital reserve pays for completed operations. Binding prevents withdrawal. Local time and spatial anchors use simplified kinematics. Reverse restores recorded physical properties. Storage balances, identity, death and global causality cannot be rewound. Accelerated local time cannot increase normal energy recovery.</p><p>Save retains the world and its supplied effects. Reset restores the scenario snapshot, including its rules. Scenario exports can be imported in another workspace.</p></details><h3>Operations and helpers</h3>' +
       Object.keys(signatures)
         .map(
           (n) =>
@@ -784,6 +855,8 @@ function settingsDialog() {
     world.rules = structuredClone(s)
     lastSave = 'Unsaved changes'
     program = undefined
+    estimateReady = false
+    lastPreview = undefined
     message('system', 'Experimental settings applied.')
     renderAll()
   })

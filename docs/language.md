@@ -1,5 +1,5 @@
 # World Engine language · edition 2
-The One Wizard built a universal compiler. Access, range and compilation have no magical price or delay. Each activation has one executor. Self is its immutable identity. Observation and changes draw on that executor. Binding restricts voluntary withdrawal. Completed instructions survive failure. One ME corresponds to 5,000 J. Pricing coefficients, proficiency classification and recovery periods remain experimental.
+The One Wizard built a universal compiler. Access and compilation have no magical price or delay. Each activation has one executor at a time. Self refers to the current executor and can change through explicit reassignment. Observation and changes draw on that executor, while existing upkeep stays with its recorded suppliers. Binding restricts voluntary withdrawal. Completed instructions survive failure. One ME corresponds to 5,000 J. Pricing coefficients, proficiency classification and recovery periods remain experimental.
 
 ## Grammar
 ```
@@ -196,3 +196,43 @@ Create(Water, Mass=1, Geometry=Cube(0.1), Precision=4)
 ```
 
 `Precision` is a nonnegative requested resolution level. Each level costs the precision coefficient times the numeric control or observation channels involved. Categorical values have no additional numeric resolution charge. The deterministic simulation returns the same supported properties at every resolution level. Information and precision are separate ME overhead components; physical work continues to use J/ME conversion and executor efficiency. The laboratory settings expose the information, complexity and precision coefficients.
+
+## Spatial transformations and local time
+
+Spatial compression and expansion change the target's travel distances. Factors must be at least 1. Local time rates change the target's motion on the world clock. Accelerate accepts rates of at least 1, Decelerate accepts rates from 0 to 1, and Freeze sets a rate of zero. The following experiment uses an ordinary world sample.
+
+```text
+W=Observe.Detect(Name="Water sample").First
+Modify(W.Velocity,Right)
+Spatial.Expand(W,2)
+Temporal.Decelerate(W,0.5)
+```
+
+In the Elemental laboratory, run the spell, then step the clock. The two transformations combine to give the sample normal translational displacement, with no acceleration applied. Select the sample and open Upkeep. Each effect has its own delivered power and responsible supplier. A factor or rate of 1 restores the corresponding normal state and ends that obligation through a paid cast.
+
+```text
+W=Observe.Detect(Name="Water sample").First
+Spatial.Expand(W,1)
+Temporal.Accelerate(W,1)
+```
+
+`Spatial.Connect(A,B)` connects distinct anchors. The default physical setup is 250 J/m of anchor span at casting, with a minimum span of 1 m for pricing. Compression and expansion cost 500 J per doubling of their factor. Isolation costs 500 J per anchor. Local time effects cost 1,000 J per unit of deviation from normal rate. The defaults are editable under **Spatial and temporal energy**. Each persistent effect requests a fraction of its casting joules as watts on the world clock (0.1/s by default). The actual ME/s debit depends on supplier efficiency. Portals use sampled entrance proximity, so a large step can skip an entrance. Moving anchors can change the portal span after casting.
+
+`Temporal.Record` pays for physical information. `Temporal.Reverse` restores the original existing entity and bills ordinary physical changes plus a fictional cost for record age and displacement. This example returns the sample to the recorded position.
+
+```text
+W=Observe.Detect(Name="Water sample").First
+R=Temporal.Record(W)
+Modify.Move(W,Right*4)
+Temporal.Reverse(R)
+```
+
+The energy accounts, global clock, identities, supplier assignments and output meters persist through a reversal. Restored temporary kilograms still need materialization and stabilization; living-mass growth must use permanent input. Freezing a supplier cannot suspend its obligations, and acceleration cannot increase normal recovery or capacity growth. A world-clock shortage ends the unfunded transformation while retaining movement already delivered.
+
+See the [spacetime cost table](architecture.md#spatial-and-temporal-supply) for coefficients and [operation signatures](operations.md) for named and generic forms.
+
+## Viewing laboratory results
+
+The Inspector's Properties tab shows condition from 0 to 100%, with the matching DSL value from 0 to 1. The Upkeep tab shows ongoing requests by supplier and target. Its delivered watts convert to requested ME/s using the live efficiency of that supplier. The clock allocates actual supply against the shared output limit and usable balance.
+
+The Energy monitor separates one-time casting fees from ongoing upkeep paid. **Estimate spell cost** opens an estimated breakdown for the completed prefix of a rehearsal. **Consumption breakdown** shows physical component joules and ME fee components for the focused cast, including successful operations whose detailed logs have been evicted. The console receipts retain per-operation values while their logs are present. Energy transferred to another store and transfer loss have separate accounting.

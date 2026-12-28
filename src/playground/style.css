@@ -838,6 +838,43 @@ select option {
   content: '› ';
   font-weight: 700;
 }
+.condition-meter {
+  height: 5px;
+  border-radius: 4px;
+  background: #33323c;
+  overflow: hidden;
+  margin: 2px 0 10px;
+}
+.condition-meter i {
+  display: block;
+  height: 100%;
+  background: #9bd9b7;
+}
+.inspector-subtitle {
+  margin: 10px 0 5px;
+  color: #c9d6d9;
+  font-size: 10px;
+  font-weight: 600;
+}
+.inspector-note {
+  margin: 6px 0;
+  color: #9aaab5;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.upkeep-entry {
+  border-top: 1px solid var(--line);
+  padding: 7px 0 3px;
+}
+.upkeep-entry strong {
+  color: #bde2d2;
+  font-size: 11px;
+  font-weight: 600;
+}
+.upkeep-warning {
+  color: #efb68c;
+  font-size: 10px;
+}
 .energy-card {
   border-top: 1px solid var(--line);
 }
@@ -1452,6 +1489,9 @@ p[role='alert'] {
 }
 #laws-form details { margin-block: 12px; }
 #laws-form summary, .energy-card summary { cursor: pointer; }
+.energy-card details { margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line); }
+.energy-card summary { color: #c8d1dc; font-size: 11px; }
+#laws-form .law-note { color: #aebcc6; font-size: 11px; line-height: 1.5; margin: 8px 0; }
 
 .source-line { color: #9aaeba; font: inherit; }
 #process-list .panel-action { display: block; margin: 4px 0; }
