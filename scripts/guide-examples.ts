@@ -7,7 +7,7 @@ import { scenario, scenarioNames } from '../src/scenarios/library'
 import { add, physical } from '../src/world/model'
 import { validateWorld } from '../src/playground/storage'
 
-type Example = { title: string; source: string; scene: number | 'guide'; executor?: string }
+type Example = { title: string; source: string; scene: number | 'guide'; executor?: string; developerOnly?: boolean }
 const examples: Record<string, Example[]> = {}
 const quote = JSON.stringify
 const lines = (...source: string[]) => source.join('\n')
@@ -17,8 +17,8 @@ const ground = `G=${find('Ground sample')}`
 const crystal = `C=${find('Aether crystal')}`
 const five = [1, 2, 3, 4, 5]
 const p = (i: number) => i / 5
-function example(operation: string, title: string, source: string, scene: Example['scene'] = 1, executor?: string) {
-  (examples[operation] ??= []).push({ title, source, scene, executor })
+function example(operation: string, title: string, source: string, scene: Example['scene'] = 1, executor?: string, developerOnly = false) {
+  (examples[operation] ??= []).push({ title, source, scene, executor, developerOnly })
 }
 function printed(operation: string, argumentsList: string[]) {
   argumentsList.forEach((args, i) => example(operation, `Calculation ${i + 1}`, `Print(${operation}(${args}))`))
@@ -140,7 +140,7 @@ for (const [i, [name,scene]] of [['Aether crystal',1],['Relay',4],['Storage spel
   example('Modify.TransferEnergy', `Send ME to ${name}`, lines(`T=${find(String(name))}`,`Print(Modify.TransferEnergy(Target=T,Amount=${i+2},Precision=${p(i+1)}))`),Number(scene))
 }
 for (const i of five) example('Modify.TransferEnergy', `Mastery-gated reinforcement ${i}`,
-  lines('S=Create(Ground,Geometry=Cube(0.1))',`Print(Modify.TransferEnergy(Target=S,Amount=${p(i)},Precision=0.2))`, ...(i===5?['Modify.TransferEnergy(Target=S,Amount=0,Precision=0.2)']:[])),3)
+  lines('S=Create(Ground,Geometry=Cube(0.1))',`Print(Modify.TransferEnergy(Target=S,Amount=${p(i)},Precision=0.2))`, ...(i===5?['Modify.TransferEnergy(Target=S,Amount=0,Precision=0.2)']:[])),3,undefined,true)
 
 for (const [i,t] of targets.entries()) {
   const a = find(t.name), b = t.name==='Water sample'?find('Ground sample'):find('Water sample')
@@ -230,7 +230,7 @@ const guidance: Record<string, string> = {
   LeverArm: 'Positive metres within specimen span (default full span); Bending only; exclusive with ContactArea.',
   ContactArea: 'Positive m² bounded by cross section (default whole section), direct loads only; exclusive with LeverArm.',
   Offset: 'World-space displacement vector in metres.',
-  Amount: 'ME requested for ordinary transfer; mastery-gated reinforcement uses ME/s and zero withdraws additional reinforcement.',
+  Amount: 'Positive ME requested for transfer to a compatible energy store.',
   State: 'A Record returned by Temporal.Record in the current activation; its original entity must still exist.',
 }
 const specifics: Record<string, string> = {
@@ -253,17 +253,19 @@ const specifics: Record<string, string> = {
 const slug = (op: string) => op.toLowerCase().replaceAll('.', '-')
 const anchor = (op: string, i: number) => slug(op)+'-'+String(i+1).padStart(2,'0')
 const guide = guideWorld()
-let total = 0, params = 0
+let total = 0, developerTotal = 0, params = 0
 const failures: string[] = []
 const sections: string[] = []
+const developerSections: string[] = []
 for (const [op, signature] of Object.entries(signatures)) {
   const items = examples[op] ?? []
   const coverage = new Map(signature.params.map(parameter => [parameter.name, [] as number[]]))
   const rendered: string[] = []
   if (new Set(items.map(item => item.source)).size !== items.length) failures.push(op+' has duplicate example source.')
-  if (items.length < 5) failures.push(op+' has fewer than five examples.')
+  if (items.filter(item => !item.developerOnly).length < 5) failures.push(op+' has fewer than five public examples.')
   for (const [i,item] of items.entries()) {
-    total++
+    if (item.developerOnly) developerTotal++
+    else total++
     try {
       const program = compile(item.source)
       const used = new Set<string>()
@@ -273,12 +275,13 @@ for (const [op, signature] of Object.entries(signatures)) {
       world.rules ??= structuredClone(defaultSettings)
       const vm = new Machine(program, world, item.executor ?? world.executor).run()
       if (vm.state !== 'finished' || vm.result.Status !== 'Success') throw Error(vm.reason || vm.result.Error || vm.result.Status)
-      for (const key of used) coverage.get(key)!.push(i)
+      if (!item.developerOnly) for (const key of used) coverage.get(key)!.push(i)
       const scene = item.scene === 'guide' ? guide.name : scenarioNames[item.scene]
       const output = vm.logs.filter(log => log.kind === 'output').map(log => log.text)
       const conciseOutput = output.length && output.join(' | ').length <= 150 && output.every(value => !/[\x60\r\n]/.test(value))
         ? ' Expected console: '+output.map(value => '\x60'+value+'\x60').join(', ')+'.' : ''
-      rendered.push(`<a id="${anchor(op,i)}"></a>\n\n**${i+1}. ${item.title}** — ${scene}${item.executor ? ', select '+item.executor+' as executor' : ''}. Casting cost: ${vm.spent.toFixed(3)} ME.${conciseOutput}\n\n\x60\x60\x60text\n${item.source}\n\x60\x60\x60\n`)
+      const section = item.developerOnly ? developerSections : rendered
+      section.push(`<a id="${anchor(op,i)}"></a>\n\n**${i+1}. ${item.title}** — ${scene}${item.executor ? ', select '+item.executor+' as executor' : ''}. Casting cost: ${vm.spent.toFixed(3)} ME.${conciseOutput}\n\n\x60\x60\x60text\n${item.source}\n\x60\x60\x60\n`)
     } catch (error) {
       failures.push(`${op} #${i+1}: ${item.title}: ${String(error)}`)
     }
@@ -359,6 +362,7 @@ ${Object.keys(signatures).map(op => '- ['+op+'](#'+slug(op)+')').join('\n')}
 `
 const files: Record<string,string> = {
   'docs/SPELL_CHEATSHEET.md': (intro+sections.join('\n')+'\n'+moduleReference+'\n'+syntaxReference).trimEnd()+'\n',
+  'docs/developer/verified-hidden-examples.md': ('# Developer-only: verified hidden operation examples\n\nThese '+developerTotal+' internal fixtures are executed by the guide checker. They are excluded from the player-facing cheatsheet and its coverage counts.\n\n'+developerSections.join('\n')).trimEnd()+'\n',
   'docs/examples/guide-laboratory.json': JSON.stringify({version:2,kind:'scenario',world:guide},null,2)+'\n',
 }
 if (process.argv.includes('--check')) {
@@ -367,6 +371,7 @@ if (process.argv.includes('--check')) {
   }
 } else {
   mkdirSync('docs/examples', {recursive:true})
+  mkdirSync('docs/developer', {recursive:true})
   for (const [path,content] of Object.entries(files)) writeFileSync(path,content)
 }
-console.log(`Verified ${total} native examples, ${Object.keys(signatures).length} native operations, ${params} native parameters, ${thermalExamples.length} heat examples and ${syntaxExamples.length} programming patterns.`)
+console.log(`Verified ${total} public native examples, ${developerTotal} developer-only examples, ${Object.keys(signatures).length} native operations, ${params} native parameters, ${thermalExamples.length} heat examples and ${syntaxExamples.length} programming patterns.`)

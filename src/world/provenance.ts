@@ -8,6 +8,14 @@ type Addition = { supplier: string; massKg: number }
 // The base origin owns the mass left after all additions are accounted for.
 export type MatterProvenance = Origin & { additions?: Addition[] }
 
+function checkRemovableShares(mass: number, additions: Addition[]) {
+  for (const { massKg } of additions) {
+    const removed = mass - Math.max(0, mass - massKg)
+    if (Math.abs(removed - massKg) > massKg * 1e-12)
+      throw Error('Temporary supplier share is outside mass precision.')
+  }
+}
+
 export function resizeProvenance(e: Entity, newMass: number, payer?: string): MatterProvenance | undefined {
   if (e.kind === 'living') return e.provenance ?? { origin: 'legacy' }
   if (e.kind !== 'matter' && e.kind !== 'projection') return
@@ -17,11 +25,20 @@ export function resizeProvenance(e: Entity, newMass: number, payer?: string): Ma
   const { additions = [], ...base } = source
   if (change > 0) {
     // Sandbox growth uses the base origin. A spell's new kilograms belong to its payer.
-    if (!payer || (base.origin === 'temporary' && base.supplier === payer)) return source
+    if (!payer || (base.origin === 'temporary' && base.supplier === payer)) {
+      checkRemovableShares(newMass, additions)
+      return source
+    }
     const shares = additions.map(share => ({ ...share }))
     const existing = shares.find(share => share.supplier === payer)
     if (existing) existing.massKg = finite(existing.massKg + change, 'Supplied mass', 0)
     else shares.push({ supplier: payer, massKg: change })
+    checkRemovableShares(newMass, shares)
+    // A paid addition must never silently enlarge or erase the existing base.
+    const oldBase = Math.max(0, e.Mass - additions.reduce((sum, share) => sum + share.massKg, 0))
+    const newBase = Math.max(0, newMass - shares.reduce((sum, share) => sum + share.massKg, 0))
+    if (Math.abs(newBase - oldBase) > Math.max(oldBase, newBase) * 1e-12)
+      throw Error('Temporary base mass is outside mass precision.')
     return { ...base, additions: shares }
   }
   // Shrinking consumes additions in reverse supplier insertion order, then base mass.
@@ -33,6 +50,7 @@ export function resizeProvenance(e: Entity, newMass: number, payer?: string): Ma
     remaining -= removed
     if (share.massKg > removed) shares.push({ ...share, massKg: share.massKg - removed })
   }
+  checkRemovableShares(newMass, shares)
   return shares.length ? { ...base, additions: shares.reverse() } : base
 }
 
@@ -84,6 +102,7 @@ export function validateProvenance(w: World, e: Entity, mass: number): MatterPro
       added += finite(share.massKg, 'Temporary mass addition', Number.MIN_VALUE)
     }
     if (!Number.isFinite(added) || added - mass > mass * 1e-12) throw Error('Temporary mass additions exceed entity mass.')
+    checkRemovableShares(mass, source.additions)
   }
   return source
 }

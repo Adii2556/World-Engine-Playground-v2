@@ -24,7 +24,7 @@ For a first independently tested experiment, try [creating a water droplet](SPEL
 | Empty laboratory | Magician only; blank environment for custom experiments. |
 | Elemental laboratory | Magician (200 ME maximum), Aether crystal (40 of 120 ME), 1 kg Water sample and 2 kg Ground sample. Default practice scenario. |
 | Experienced magician | 1,000 ME caster; larger casting budget. |
-| Veteran magician | 5,000 ME caster, high mastery/control and higher recovery; advanced reinforcement. |
+| Veteran magician | 5,000 ME caster and higher recovery. |
 | Energy storage | Adds an empty 400 ME Relay and a Storage spell with 25 of 65 ME. |
 | Collective casting | Adds Relay and a Contributor with 180 ME; practice transfer and executor handoff. |
 | Healing laboratory | Magician starts at Condition 0.45 and 42 ME. |
@@ -55,7 +55,7 @@ To add the last scenario, open **Manage scenarios**, choose **Import scenario**,
 | Material registry | Inspect known/unknown materials and their configured definitions. |
 | Inspector settings | Enable direct sandbox editing, add entities, adjust physical data, energy settings and test conditions. Sandbox edits are direct experimental interventions. |
 | Manage scenarios / All scenarios | Open, save, import and export laboratory snapshots. |
-| Laboratory settings | Configure cost laws, material properties, structural rules, mastery settings, recovery and classification. |
+| Laboratory settings | Configure cost laws, material properties, structural rules, recovery and classification. |
 
 Keyboard shortcuts include Ctrl+Space (autocomplete), Ctrl+F (find/replace), Ctrl+Enter (run) and Ctrl+S (save). Code spans are highlighted on compilation faults. Spell loading and scenario management are distinct actions. Activate the scenario and executor required by each cheatsheet block before casting.
 
@@ -264,9 +264,9 @@ One ME represents 5,000 J. In the default additive policy, physical work consume
 | Construction work | Material creation, reconstruction, thermal changes, added mass, kinetic gain and structural control. |
 | Information / Precision | Scope, candidates, property/blueprint information and numeric resolution channels contribute to overhead. Precision defaults to zero, and changes the fee while results remain deterministic. |
 | Stabilization | Delivered watts per temporary kg; world-clock upkeep even after finishing a spell. |
-| Spacetime / reinforcement | Continuous assignments require their own supply while active. |
+| Spacetime / additional supply | Continuous assignments require their own supply while active. |
 
-Select an entity to inspect its requested upkeep and supplier. The simulator prioritizes minimum matter stabilization, then spacetime effects, then additional reinforcement. Shortage can remove an unfunded matter addition, terminate a temporary object or end a supplied effect. There is no refund for discarded mass, removed heat or kinetic energy. An operation that cannot pay does not commit its physical change.
+Select an entity to inspect its requested upkeep and supplier. The simulator prioritizes minimum matter stabilization, then spacetime effects and other supply obligations. Shortage can remove an unfunded matter addition, terminate a temporary object or end a supplied effect. There is no refund for discarded mass, removed heat or kinetic energy. An operation that cannot pay does not commit its physical change.
 
 ### Transfer, storage, and executor control
 
@@ -274,11 +274,7 @@ Magicians, compatible crystals, instruments and storage spells can execute progr
 
 Modify.Bind prevents voluntary withdrawal; Modify.Unbind removes this restriction. It does not create extra ME. Use the inspector to check availability and the process panel to select which activation you are debugging. In collective casting, separate contributors can transfer energy to a shared store. Their individual resource windows still apply.
 
-### Advanced mastery-gated reinforcement
-
-The Veteran magician is configured with high mastery (0.95) and control (0.95). In the default control profile, eligible reinforcement requires mastery ≥0.85, control ≥0.8, stability ≥0.8, output ≥5 and minimum ongoing assignment conditions. Eligible targets are the caster's own stabilized temporary solids. TransferEnergy then interprets Amount as delivered ME per second rather than an ordinary deposit. Zero withdraws that extra allocation. This feature augments supported strength up to a configured cap (default factor 3) and reverts on supply loss. Use the [five Veteran examples](SPELL_CHEATSHEET.md#modify-transferenergy-06); advance the world clock and inspect the Upkeep and structural receipts.
-
-Tier I, II and III classify complexity and estimated cost using configurable score thresholds (20 and 50 by default) and weights. Normal operations remain available across tiers; mastery and control also govern the experimental reinforcement mechanism.
+Tier I, II and III classify complexity and estimated cost using configurable score thresholds (20 and 50 by default) and weights. Normal operations remain available across tiers.
 
 ## 8. Space and time
 
@@ -321,7 +317,7 @@ Open Laboratory settings to inspect and configure laws. Save the workspace or ex
 | Material definitions | Category, source shape, density/mass/temperature, materialization J/kg, stabilization W/kg, reconstruction J/kg, recipe inputs. |
 | Thermal | Specific heat, phase points and latent energy, bounds, cooling ratio, fire area/temperature exponent. |
 | Structural | Tensile, compressive, shear and flexural strength, origin factor, damage threshold and damage coefficient. |
-| Caster / recovery | Recovery period, growth, tier thresholds, classification weights, sandbox energy pools and advanced JSON control profile. Entity mastery/control values are stored in scenario JSON. |
+| Caster / recovery | Recovery period, growth, tier thresholds, classification weights and sandbox energy pools. |
 
 The default general ordinary matter coefficients are 5,000 J/kg materialization, 5 W/kg stabilization and 1,000 J/kg reconstruction. Individual registry profiles override these. Reference Wood and Iron swords cost 10 and 60 ME for materialization respectively before fees and require 0.05 and 0.5 ME/s at full efficiency. These calibrations are adjustable. See [material registry and settings](material-registry.md) for exact profile fields and recipes, and [architecture](architecture.md) for the cost model.
 

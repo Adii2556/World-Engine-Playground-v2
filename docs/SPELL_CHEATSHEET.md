@@ -2,7 +2,7 @@
 
 World Engine Playground V2, post-overhaul. Companion to the [user guide](USER_GUIDE.md).
 
-This reference covers **52 native operations, 134 native parameter slots and 293 independently executed native examples**, plus five examples of both parameters of the bundled thermal routine and seven programming patterns. Every operation has at least five distinct successful examples; every parameter is explicitly supplied in at least five of its operation's examples. Multiple parameters can share examples. The last column links to five such examples directly. Costs shown are actual casting charges for the complete snippet, excluding subsequent world-clock upkeep.
+This reference covers **52 native operations, 134 native parameter slots and 288 independently executed native examples**, plus five examples of both parameters of the bundled thermal routine and seven programming patterns. Every operation has at least five distinct successful examples; every parameter is explicitly supplied in at least five of its operation's examples. Multiple parameters can share examples. The last column links to five such examples directly. Costs shown are actual casting charges for the complete snippet, excluding subsequent world-clock upkeep.
 
 ## How to use
 
@@ -2369,7 +2369,7 @@ Transfer from Self with storage and rate limits.
 | Parameter | Type | Required? | Meaning and constraints | Five examples |
 |---|---|---|---|---|
 | `Target` | `Entity` | Required | Live entity reference; requirements depend on the operation. | [1](#modify-transferenergy-01), [2](#modify-transferenergy-02), [3](#modify-transferenergy-03), [4](#modify-transferenergy-04), [5](#modify-transferenergy-05) |
-| `Amount` | `Number` | Required | ME requested for ordinary transfer; mastery-gated reinforcement uses ME/s and zero withdraws additional reinforcement. | [1](#modify-transferenergy-01), [2](#modify-transferenergy-02), [3](#modify-transferenergy-03), [4](#modify-transferenergy-04), [5](#modify-transferenergy-05) |
+| `Amount` | `Number` | Required | Positive ME requested for transfer to a compatible energy store. | [1](#modify-transferenergy-01), [2](#modify-transferenergy-02), [3](#modify-transferenergy-03), [4](#modify-transferenergy-04), [5](#modify-transferenergy-05) |
 | `Precision` | `Number` | Optional | Optional nonnegative requested precision level (default 0); contributes to cost per numeric channel without changing the deterministic result. | [1](#modify-transferenergy-01), [2](#modify-transferenergy-02), [3](#modify-transferenergy-03), [4](#modify-transferenergy-04), [5](#modify-transferenergy-05) |
 
 <a id="modify-transferenergy-01"></a>
@@ -2415,52 +2415,6 @@ Print(Modify.TransferEnergy(Target=T,Amount=5,Precision=0.8))
 ```text
 T=Observe.Detect(Name="Aether crystal").First
 Print(Modify.TransferEnergy(Target=T,Amount=6,Precision=1))
-```
-
-<a id="modify-transferenergy-06"></a>
-
-**6. Mastery-gated reinforcement 1** — Veteran magician. Casting cost: 4.371 ME. Expected console: `0.2`.
-
-```text
-S=Create(Ground,Geometry=Cube(0.1))
-Print(Modify.TransferEnergy(Target=S,Amount=0.2,Precision=0.2))
-```
-
-<a id="modify-transferenergy-07"></a>
-
-**7. Mastery-gated reinforcement 2** — Veteran magician. Casting cost: 4.571 ME. Expected console: `0.4`.
-
-```text
-S=Create(Ground,Geometry=Cube(0.1))
-Print(Modify.TransferEnergy(Target=S,Amount=0.4,Precision=0.2))
-```
-
-<a id="modify-transferenergy-08"></a>
-
-**8. Mastery-gated reinforcement 3** — Veteran magician. Casting cost: 4.771 ME. Expected console: `0.6`.
-
-```text
-S=Create(Ground,Geometry=Cube(0.1))
-Print(Modify.TransferEnergy(Target=S,Amount=0.6,Precision=0.2))
-```
-
-<a id="modify-transferenergy-09"></a>
-
-**9. Mastery-gated reinforcement 4** — Veteran magician. Casting cost: 4.971 ME. Expected console: `0.8`.
-
-```text
-S=Create(Ground,Geometry=Cube(0.1))
-Print(Modify.TransferEnergy(Target=S,Amount=0.8,Precision=0.2))
-```
-
-<a id="modify-transferenergy-10"></a>
-
-**10. Mastery-gated reinforcement 5** — Veteran magician. Casting cost: 5.598 ME. Expected console: `1`.
-
-```text
-S=Create(Ground,Geometry=Cube(0.1))
-Print(Modify.TransferEnergy(Target=S,Amount=1,Precision=0.2))
-Modify.TransferEnergy(Target=S,Amount=0,Precision=0.2)
 ```
 
 <a id="spatial-connect"></a>

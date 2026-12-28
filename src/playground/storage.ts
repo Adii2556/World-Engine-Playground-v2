@@ -46,7 +46,7 @@ export function validateWorld(w: World, fallbackRules?: Settings) {
       !w.discoveries.every(n => typeof n === 'string' && n.trim()) ||
       new Set(w.discoveries).size !== w.discoveries.length))
     throw Error('Invalid material discovery registry.')
-  finite(w.time, 'World time', 0)
+  finite(w.time, 'World time', 0, Number.MAX_SAFE_INTEGER)
   if (w.clockRemainder !== undefined) {
     const tolerance = 10 * Number.EPSILON * w.time
     finite(w.clockRemainder, 'Clock remainder', -tolerance, tolerance)
@@ -131,6 +131,11 @@ export function validateWorld(w: World, fallbackRules?: Settings) {
         p.Stability > 1
       )
         throw Error('Invalid energy storage.')
+      const carry = e.stabilizationCarry
+      if (carry?.balance === p.Current &&
+          ((p.Current === p.Maximum && carry.remainder > 0) ||
+           (p.Current === 0 && carry.remainder < 0)))
+        throw Error('Stabilization balance remainder exceeds storage bounds.')
     }
   }
   const blueprints = w.blueprints && Object.fromEntries(
