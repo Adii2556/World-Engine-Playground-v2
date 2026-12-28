@@ -18,7 +18,7 @@ import {
 } from '../world/model'
 import { writable } from '../language/catalog'
 import { defaultBody, massFromQuantity, measure, resolveBody } from '../world/geometry'
-import type { PhysicalWork, Policy } from './costs'
+import { defaultLoadJPerN, type PhysicalWork, type Policy } from './costs'
 import { physicalChange } from './physical'
 import { checkSpellAcceleration, motionChange } from './motion'
 import { thermalChange } from './thermal'
@@ -160,8 +160,11 @@ function prepareAction(
     const load = structuralLoad(e, biologicalProfile(e) ?? ctx.materials[e.Material], a.Force, a.Mode, a.Axis, a.LeverArm, a.ContactArea,
       reinforcementFactor(w, e, ctx.materials))
     const damage = prepareStructuralDamage(w, e, load.conditionAfter)
+    const coefficient = finite((ctx.policy ?? w.rules?.cost)?.loadJPerN ?? defaultLoadJPerN, 'Load control (J per N)', 0)
+    const work = finite(load.forceN * coefficient, 'Load control work (J)', load.forceN > 0 && coefficient > 0 ? Number.MIN_VALUE : 0)
     return {
       target: e.Identity, structuralLoad: load,
+      magnitude: load.forceN, workJ: { structural: work },
       ...controlTask(a.Mode === 'Bending' ? 3 : 2),
       resistance: e.Resistance,
       apply: () => {

@@ -159,9 +159,11 @@ export function validateWorld(w: World, fallbackRules?: Settings) {
   }
   for (const m of Object.values(w.meters ?? {})) {
     for (const k of ['time', 'input', 'output'] as const) finite(m[k], k, 0)
-    if (m.outputRemainder !== undefined) {
-      const ulp = Math.max(Number.MIN_VALUE, Number.EPSILON * m.output)
-      finite(m.outputRemainder, 'Output meter remainder', -ulp, ulp)
+    for (const field of ['input', 'output'] as const) {
+      const remainder = m[field === 'input' ? 'inputRemainder' : 'outputRemainder']
+      if (remainder === undefined) continue
+      const ulp = Math.max(Number.MIN_VALUE, Number.EPSILON * m[field])
+      finite(remainder, field + ' meter remainder', -ulp, ulp)
     }
   }
   for (const ledger of [w.stabilizationPaid, w.reinforcementPaid, w.spacetimePaid]) {
@@ -368,6 +370,7 @@ export function settingsPanel(
     precision: 'Precision (ME/level/channel)', duration: 'Duration fee (ME/s)', resistance: 'Resistance fee (ME/unit)',
     maintenance: 'Duration-based maintenance fee (ME/s)', information: 'Information (ME/unit)',
     momentumJPerNs: 'Momentum control (J per N·s)',
+    loadJPerN: 'Structural load control (J per N)',
   }
   const spacetimeLabels: Record<keyof typeof spacetimeDefaults, string> = {
     portalJPerMeter: 'Portal span (J/m)', spatialScaleJPerDoubling: 'Spatial scale (J/doubling)',

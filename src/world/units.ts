@@ -11,12 +11,16 @@ export function finite(
 
 export const JOULES_PER_ME = 5_000
 
-/** Retain the rounding residual for the next installment of a clock or meter. */
-export function addWithRemainder(base: number, delta: number, carry = 0) {
-  const increment = delta + carry
+function twoSum(base: number, increment: number) {
   const value = base + increment
   const applied = value - base
   return { value, remainder: (base - (value - applied)) + (increment - applied) }
+}
+
+/** Retain the rounding residual without first rounding a large delta against the carry. */
+export function addWithRemainder(base: number, delta: number, carry = 0) {
+  const sum = twoSum(base, delta)
+  return carry ? twoSum(sum.value, sum.remainder + carry) : sum
 }
 
 /** ME required to supply physical work at the given executor efficiency. */

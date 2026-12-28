@@ -11,6 +11,7 @@ export type Policy = {
   resistance: number
   maintenance: number
   momentumJPerNs?: number
+  loadJPerN?: number
   information?: number
   portalJPerMeter?: number
   spatialScaleJPerDoubling?: number
@@ -22,6 +23,7 @@ export type Policy = {
   mode: 'additive' | 'scaled'
 }
 const defaultMomentumJPerNs = 1
+export const defaultLoadJPerN = 0.1
 const defaultInformationME = 0.006
 export const spacetimeDefaults = {
   portalJPerMeter: 250,
@@ -52,6 +54,7 @@ export const basePolicy: Policy = {
   resistance: 0.02,
   maintenance: 0.015,
   momentumJPerNs: defaultMomentumJPerNs,
+  loadJPerN: defaultLoadJPerN,
   information: defaultInformationME,
   ...spacetimeDefaults,
   mode: 'additive',
@@ -155,6 +158,7 @@ export function validateSettings(s: Settings): Settings {
   for (const k of Object.keys(basePolicy.operation))
     finite(s.cost.operation[k], k, 0)
   if (s.cost.momentumJPerNs === undefined) s.cost.momentumJPerNs = defaultMomentumJPerNs
+  if (s.cost.loadJPerN === undefined) s.cost.loadJPerN = defaultLoadJPerN
   if (s.cost.information === undefined) s.cost.information = defaultInformationME
   for (const key of Object.keys(spacetimeDefaults) as (keyof typeof spacetimeDefaults)[])
     s.cost[key] = spacetimeCost(s.cost, key)

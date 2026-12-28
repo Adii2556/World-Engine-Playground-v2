@@ -6,7 +6,7 @@ import { signatures, units } from '../language/catalog'
 import { estimateProgram, Machine, show, type Entry } from '../engine/runtime'
 import { defaultSettings, type Settings } from '../engine/costs'
 import { outputCapacity } from '../engine/energy'
-import { add, available, knowsMaterial, type World, type Entity } from '../world/model'
+import { add, available, energyRemainder, knowsMaterial, type World, type Entity } from '../world/model'
 import { advance } from '../world/simulation'
 import { resolveBody } from '../world/geometry'
 import { resizeProvenance } from '../world/provenance'
@@ -468,7 +468,7 @@ function renderInspector() {
         ' <small>ME</small></div><div class="meter"><i style="width:' +
         Math.min(100, (100 * en.Current) / (en.Maximum || 1)) +
         '%"></i></div>' +
-        kv('Available', format(available(en)) + ' ME') +
+        kv('Available', format(available(en, energyRemainder(executor))) + ' ME') +
         kv('Vital reserve', format(en.VitalReserve) + ' ME') +
         kv('Replenishment', '+' + format(en.Replenishment) + ' / cycle') +
         kv('Output limit', format(en.Output) + ' ME/s') +

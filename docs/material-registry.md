@@ -35,6 +35,8 @@ For a direct load, breaking force equals effective strength times the loaded cro
 
 At or above capacity, a positive load breaks the specimen immediately. Below capacity, let `r` be force divided by breaking force. Loads at or below `DamageThresholdRatio` (default 0.30) leave condition intact. Above that threshold, subtract `DamageCoefficient × ((r − threshold) / (1 − threshold))²` from condition, with a floor of zero. The default coefficient is 0.15. Both parameters are configurable per material. Damage accrues once per applied load cycle. The updated condition persists in saved worlds and reduces the next breaking point. A fully temporary specimen disappears on failure. Permanent material remains at zero condition, losing any temporary additions.
 
+Explicit magical load control costs `Force × cost.loadJPerN` joules in addition to the cast's overhead, before executor efficiency is applied. The default 0.1 J/N is a fictional control calibration for one supported load cycle. It makes high-force spells require an appropriately larger energy draw while preserving the existing structural failure calculation and passive collision model.
+
 ## Reference swords
 
 The reference objects use solid, volume-equivalent cuboids for game pricing. The dimensions define the simulated volume, and the registry density determines mass.

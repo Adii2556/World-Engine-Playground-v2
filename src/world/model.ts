@@ -46,14 +46,14 @@ export type Entity = {
   discipline?: { mastery: number; control: number }
   reinforcement?: { supplier: string; powerMEPerSecond: number }
   spacetime?: Partial<Record<LocalEffect, EffectSupply>>
-  // The unrounded fraction of the last clock balance, in ME.
+  // The unrounded fraction of the last energy balance, in ME.
   stabilizationCarry?: { balance: number; remainder: number }
   provenance?: MatterProvenance
   bound: boolean
   scale: number
   isolated: boolean
 }
-export type EnergyMeter = { time: number; input: number; output: number; outputRemainder?: number }
+export type EnergyMeter = { time: number; input: number; output: number; outputRemainder?: number; inputRemainder?: number }
 export type World = {
   version: 2
   geometryVersion?: 1
@@ -182,7 +182,7 @@ export function resolve(w: World, p: any): any {
     if (!e.Energy) throw Error(e.Name + ' has no energy storage.')
     const key = p.field.slice(7) as keyof Pool
     return p.field === 'Energy.Available'
-      ? Math.max(0, e.Energy.Current - e.Energy.VitalReserve)
+      ? available(e.Energy, energyRemainder(e))
       : e.Energy[key]
   }
   const computed = derived(e, p.field)
@@ -252,6 +252,9 @@ export function physical(e: Entity) {
     Resistance,
   })
 }
-export function available(p: Pool) {
-  return Math.max(0, p.Current - p.VitalReserve)
+export function energyRemainder(e: Entity) {
+  return e.stabilizationCarry?.balance === e.Energy?.Current ? e.stabilizationCarry?.remainder ?? 0 : 0
+}
+export function available(p: Pool, remainder = 0) {
+  return Math.max(0, p.Current - p.VitalReserve + remainder)
 }

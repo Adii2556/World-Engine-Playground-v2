@@ -1,8 +1,8 @@
-import { clockRemainder, cyclesPerSecond, meterAt, outputCapacity, withOutput } from '../engine/energy'
+import { cyclesPerSecond, meterAt, outputCapacity, withOutput } from '../engine/energy'
 import type { Settings } from '../engine/costs'
 import { resolveBody } from './geometry'
 import { DEFAULT_STABILIZATION_W_PER_KG } from './materials'
-import { available, removeEntity, type EffectSupply, type Entity, type World } from './model'
+import { available, energyRemainder, removeEntity, type EffectSupply, type Entity, type World } from './model'
 import { finite, joulesToME } from './units'
 import { controlSupply } from './reinforcement'
 import { localEffects, type EffectLoss } from './spacetime'
@@ -46,7 +46,9 @@ export function stabilizationPower(e: Entity, massKg: number, settings: Settings
 function room(total: number, used: number, scale = 0) {
   const difference = total - used
   if (!Number.isFinite(difference)) return difference
-  return Math.abs(difference) <= 8 * Number.EPSILON * Math.max(scale, Math.abs(total), Math.abs(used)) ? 0 : difference
+  const magnitude = Math.max(Math.abs(total), Math.abs(used))
+  const tolerance = Math.min(8 * Number.EPSILON * Math.max(scale, magnitude), 1e-9 * magnitude)
+  return Math.abs(difference) <= tolerance ? 0 : difference
 }
 
 type Budget = {
@@ -74,9 +76,10 @@ export function planStabilization(w: World, settings: Settings): SupplyPlan {
     let budget = budgets.get(supplier)
     if (!budget) {
       const output = outputCapacity(owner)
-      budget = { rate: 0, heldBalance: 0, heldOutput: 0, balance: available(pool) + clockRemainder(owner),
+      const meter = meterAt(w, supplier, second)
+      budget = { rate: 0, heldBalance: 0, heldOutput: 0, balance: available(pool, energyRemainder(owner)),
         balanceScale: pool.Current, recovery: cyclesPerSecond(owner, settings.recoveryPeriod) * pool.Replenishment,
-        output, windowOutput: room(output, meterAt(w, supplier, second).output) }
+        output, windowOutput: (output - meter.output) - (meter.outputRemainder ?? 0) }
       budgets.set(supplier, budget)
     }
     return budget
@@ -116,6 +119,7 @@ export function planStabilization(w: World, settings: Settings): SupplyPlan {
           return failure('stabilization rate outside numeric range')
         }
         const budget = budgetFor(owner)
+        if (budget.rate + rate === budget.rate) return failure('stabilization supply below rate precision')
         const { net, coverage, reason } = coverageFor(budget, rate)
         if (room(coverage, funded) < 0 || coverage === 0) {
           funded = coverage
@@ -204,7 +208,7 @@ export function prepareStabilizationLedger(w: World, end: number, draws: Readonl
     const elapsed = end - Math.max(w.time, lastSecond)
     const updated = withOutput(meter, rate * elapsed)
     const limit = outputCapacity(w.entities[id])
-    if (updated.output > limit) {
+    if (updated.output > limit || (updated.output === limit && (updated.outputRemainder ?? 0) > 0)) {
       updated.output = limit
       delete updated.outputRemainder
     }

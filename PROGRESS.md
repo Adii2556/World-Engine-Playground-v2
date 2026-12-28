@@ -1,6 +1,6 @@
 # World Engine Playground V2
 
-Branch `overhaul/physical-energy`. Latest verified milestone: M15. Previous milestone: M14 (`6a3b67b`). The implementation checkpoint `9a55127` passed 299 unit tests (5 interface and migration tests), 28 browser tests and the production build. The targeted regression passed 103 unit tests and 11 browser tests.
+Branch `overhaul/physical-energy`. Latest verified milestone: M16. Previous milestone: M15 (`c012b8b`), followed by Load Spell (`bf11be3`). The final regression passed 325 unit tests (26 new final conservation, balance and extreme-input cases), 30 browser tests and the production build. All six benchmark workloads and the balance references completed. See [final verification and M0 comparison](docs/verification.md#milestone-16-final-overhaul).
 
 ## Completed milestones
 
@@ -20,10 +20,11 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M15. Previous mile
 - M13: Information-based observation, semantic control complexity, resolution-channel precision and safe pricing previews.
 - M14: Configurable spatial and temporal work, world-clock supplier obligations, conservation safeguards and paid restoration.
 - M15: Component-level energy reporting, condition and supplier inspection, labeled physical pricing settings, updated guides and validated v2 save migration.
+- M16: Final regression across all nine scenarios and twenty built-in spells, combined energy/material conservation, extreme-input guards, force-scaled structural load pricing and M0 benchmark comparison.
 
 ## Pending milestones
 
-- M16 (next): Regression, balancing and benchmarks.
+- All planned overhaul milestones M0–M16 are complete. The model boundaries below remain for future work.
 
 ## Architectural decisions
 
@@ -45,6 +46,9 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M15. Previous mile
 - The Energy monitor displays accumulated physical components in joules and casting fee components in ME for live casts and completed rehearsal prefixes. These totals survive detailed log eviction. The Upkeep tab derives supplier requests from the current matter and effect assignments, including delivered watts and ME/s at current efficiency. Paid upkeep ledgers remain separate. Condition, effective output and the three upkeep categories are visible in the inspector.
 - Laboratory settings exposes labeled casting, spacetime, material energy and structural condition coefficients alongside the full editable JSON. Existing settings, including explicit valid zeroes and optional fields, are preserved through migration.
 - Workspace loading validates active world, reset baseline and scenario library separately. Missing world rules inherit an independent copy of workspace rules (or current laboratory rules on standalone scenario import). An active world's saved rules drive the editor and simulation. Reset restores the full scenario snapshot, including rules. Old physical blueprints are normalized and nonphysical fields are stripped; no supplier history is invented for legacy matter.
+- M16 balance: `Modify.ApplyLoad` charges configurable fictional structural work `forceN × cost.loadJPerN` (0.1 J/N default), alongside the normal overhead and efficiency conversion. Small 85 N specimen tests remain inexpensive, a 1 MN reference costs 20.445 ME, and a 10 MN reference requires 200.445 ME and is rejected by the ordinary caster. The 5,000 J/ME exchange, Wood/Iron 10/60 ME materialization and 0.05/0.5 ME/s upkeep calibrations remain intact.
+- M16 conservation: cast fees, transfer principal/delivery and clock changes use compensated balance remainders. Input/output meters retain residuals across saves; boundary checks include the residual and clock allocation recognizes small representable headroom alongside huge reserves or meters. Unrepresentable aggregate material supply rates terminate the affected obligation. Existing save fields remain compatible; missing `loadJPerN` defaults on load.
+- Final M0 benchmark medians (ms, M0 → M16): parse 0.0164 → 0.0089, compile 0.0371 → 0.0180, interpreter 0.0816 → 0.0779, concurrent surveys 0.3631 → 0.4281, viewport 4 entities 2.3 → 2.0, viewport 64 entities 7.8 → 4.4. Concurrent surveys increased 18% at the median and 39% at p95; the final offline HTML grew 14.4%. Full precision and measured energy references are in [benchmark.json](docs/benchmark.json).
 
 ## Known issues and limits
 
@@ -52,8 +56,8 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M15. Previous mile
 - Biological boundaries are explicit events: overlap or external impact is not intake. No anatomy, metabolism, tissue regeneration, clone intelligence or fluid contact simulation. Old living records without provenance are unverified legacy bodies; direct sandbox edits remain trusted laboratory controls.
 - Structural coefficients, fatigue and advanced control thresholds are provisional simulation approximations. No fragment generation or mastery progression system yet.
 - Precision prices additional numeric resolution effort; the deterministic simulation still returns exact supported values. Information units are experimental gameplay pricing proxies.
-- Portal span and persistent-effect upkeep are calibrated at casting. Moving anchors can change the effective travel span; portals retain sampled endpoint entry and have no per-traversal fee. Separate voluntary release commands for portals and isolation, physically complete spacetime mechanics and balance calibration remain outside this checkpoint.
-- The existing checkpoint `9a55127` contains the M15 implementation together with previously unrelated editor, storage, launcher and Vite changes. The M15 verification covers that complete checkout.
+- Portal span and persistent-effect upkeep are calibrated at casting. Moving anchors can change the effective travel span; portals retain sampled endpoint entry and have no per-traversal fee. Separate voluntary release commands for portals and isolation and physically complete spacetime mechanics remain outside the overhaul. Numerical results use bounded floating-point precision and the calibrated coefficients remain experimental.
+- Final benchmarks measure single-run desktop Chromium workloads. Other browser engines, physical mobile devices and larger moving/impact-heavy scenes remain unmeasured. Browser activation stacks stay session-local. The existing HTTP workspace mirror has no automatic read-back or authenticated synchronization.
 
 ## Working method
 

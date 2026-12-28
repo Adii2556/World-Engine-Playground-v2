@@ -8,6 +8,9 @@ import { compile } from '../src/language/compiler'
 import { parse } from '../src/language/parser'
 import { Machine } from '../src/engine/runtime'
 import { scenario, spells } from '../src/scenarios/library'
+import { referenceSwords } from '../src/world/materials'
+import { advance } from '../src/world/simulation'
+import { joulesToME } from '../src/world/units'
 function stats(samples: number[]) {
   samples.sort((a, b) => a - b)
   return {
@@ -25,6 +28,42 @@ function measure(fn: () => void, iterations: number, batch = 10) {
     samples.push((performance.now() - t) / batch)
   }
   return stats(samples)
+}
+// Re-run M0's reference spell cases alongside the calibrated material and load
+// experiments, separately from the timing workloads.
+function balanceReferences() {
+  const fireSources = [
+    'F=Create(Fire,Radius=0.2)\nModify(F.Velocity,Forward*20)',
+    'Create(Fire,Radius=0.2,Velocity=Forward*20)',
+    'Create(Fire,Radius=2,Velocity=Forward*200)',
+    'Create(Fire,Radius=0.2,Temperature=600,Velocity=Forward*20)',
+    'Create(Fire,Radius=0.2,Temperature=20000000000,Velocity=Forward*20)',
+  ]
+  const fire = fireSources.map(source => {
+    const w = scenario(), vm = new Machine(compile(source), w).run()
+    return { source, state: vm.state, reason: vm.reason, feeME: vm.spent, workJ: vm.consumption.componentsJ }
+  })
+  const materials = Object.entries(referenceSwords).map(([name, reference]) => {
+    const w = scenario()
+    w.discoveries = [name]
+    w.entities[w.executor].Energy!.Replenishment = 0
+    const { Length, Width, Height } = reference.geometry.dims
+    const source = `Create(Observe.Material("${name}"),Geometry=Cuboid(${Length},${Width},${Height}))`
+    const vm = new Machine(compile(source), w).run()
+    if (vm.state !== 'finished') throw Error(name + ' reference failed: ' + vm.reason)
+    const create = vm.logs.find(l => l.details?.operation === 'Create')!.details!
+    const losses = advance(w, 1)
+    if (losses.length) throw Error(name + ' reference lost stabilization.')
+    return { name, massKg: reference.massKg, materializationME: joulesToME(create.componentsJ.materialization),
+      createFeeME: create.actual, totalCastME: vm.spent, upkeepMEPerSecond: w.stabilizationPaid?.[w.executor] ?? 0 }
+  })
+  const loads = [100, 10000, 1000000, 10000000].map(forceN => {
+    const w = scenario()
+    const vm = new Machine(compile(`G=Observe.Detect(Identity="ENT-004").First\nModify.ApplyLoad(G,${forceN},"Compression")`), w).run()
+    const load = vm.logs.find(l => l.details?.operation === 'Modify.ApplyLoad')!.details!
+    return { forceN, state: vm.state, setupRequiredME: load.required, setupPaidME: load.actual, workJ: load.componentsJ.structural }
+  })
+  return { fire, materials, loads }
 }
 async function main() {
   const src = spells[0].source,
@@ -108,6 +147,7 @@ async function main() {
       interpreter,
       concurrentSurvey,
       viewport,
+      balance: balanceReferences(),
     }
     await writeFile(
       'docs/benchmark.json',
