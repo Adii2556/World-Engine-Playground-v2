@@ -100,6 +100,7 @@ export function prepareCharge(
     loss: reason ? 0 : send - received,
     quantity: action.quantity ?? 0,
     ...(action.reconstructionInputs && { reconstructionInputs: action.reconstructionInputs }),
+    ...(action.structuralLoad && !reason && { structuralLoad: action.structuralLoad }),
     magnitude: action.magnitude ?? 0,
     estimated: total,
     actual: reason ? 0 : total,

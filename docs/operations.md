@@ -29,6 +29,7 @@ Arguments use their declared order or case-sensitive names. A question mark mark
 | `Observe.Scan(Target Entity)` | `Blueprint` | Capture copyable physical properties. |
 | `Observe.Identify(Target Entity)` | `String` | Identify an existing entity. |
 | `Modify.ApplyForce(Target Entity, Force Vector, Duration Number)` | `Entity` | Apply an impulse in N·s to a positive mass. Velocity changes by force × seconds / kg. |
+| `Modify.ApplyLoad(Target Entity, Force Number, Mode String, Axis? String, LeverArm? Number, ContactArea? Number)` | `Number` | Apply one supported load cycle in newtons. Returns remaining condition (0–1). The receipt records stress and breaking force. See [structural load tests](language.md#structural-load-tests). |
 | `Observe.Material(Name String)` | `Material` | Look up a known material definition by name. |
 | `Modify.Move(Target Entity, Offset Vector)` | `Entity` | Translate an entity by a world-space offset. |
 | `Modify.Rotate(Target Entity, Angle Number)` | `Entity` | Rotate around the vertical axis in degrees. |

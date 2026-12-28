@@ -24,6 +24,7 @@ import { thermalChange } from './thermal'
 import { resizeProvenance, type ReconstructionInput } from '../world/provenance'
 import { prepareReconstruction } from './reconstruction'
 import { prepareSupplyLoss } from '../world/stabilization'
+import { structuralLoad } from '../world/structure'
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
@@ -34,6 +35,7 @@ export type Action = {
   workJ?: PhysicalWork
   heatRemovedJ?: number
   reconstructionInputs?: ReconstructionInput[]
+  structuralLoad?: ReturnType<typeof structuralLoad>
   motion?: ReturnType<typeof motionChange>
   transfer?: { sent: number; delivered: number; recipient: Entity }
   target?: string
@@ -106,6 +108,27 @@ export function prepare(
     if (!knowsMaterial(w, a.Name)) throw Error('Undiscovered material ' + a.Name + '. Identify or scan a sample.')
     if (!Object.hasOwn(ctx.materials, a.Name)) throw Error('No configured definition for ' + a.Name + '.')
     return done({ tag: 'material', name: a.Name })
+  }
+  if (name === 'Modify.ApplyLoad') {
+    const e = get(a.Target)
+    const load = structuralLoad(e, ctx.materials[e.Material], a.Force, a.Mode, a.Axis, a.LeverArm, a.ContactArea)
+    const source = e.provenance
+    const failed = load.conditionAfter === 0
+    const lostMass = failed ? source?.additions?.reduce((sum, share) => sum + share.massKg, 0) ?? 0 : 0
+    const remainingBody = lostMass && source?.origin !== 'temporary'
+      ? resolveBody(e.kind, e, { Mass: Math.max(0, e.Mass - lostMass) }) : undefined
+    return {
+      target: e.Identity, structuralLoad: load,
+      apply: () => {
+        e.Condition = load.conditionAfter
+        if (failed && source?.origin === 'temporary') removeEntity(w, e.Identity)
+        else if (remainingBody && source) {
+          const { additions, ...base } = source
+          Object.assign(e, remainingBody, { provenance: base })
+        }
+        return load.conditionAfter
+      },
+    }
   }
   if (name === 'Modify.ApplyForce') {
     const e = get(a.Target)

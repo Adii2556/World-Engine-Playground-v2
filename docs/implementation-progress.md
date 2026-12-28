@@ -1,10 +1,14 @@
 # Physical energy overhaul · developer checkpoint
 
+**Milestone 9 complete on `overhaul/physical-energy`.** Supported loads use mode-specific strength, local cross-sections, bending leverage, material origin and saved condition. The [matched-load experiment](language.md#structural-load-tests) compares temporary and reconstructed Ground under the same 85 N load.
+
+**Verification.** The isolated staged checkpoint passed all 231 unit tests (including 13 structural tests), all 20 browser tests and the type-checked production build. The matched-load regression checks dematerialization, progressive weakening, preservation of permanent mass and the saved condition.
+
+**Resume at Milestone 10.** Integrate the structural model with deterministic contacts and collision impulses. Milestones 10–16 remain open.
+
 **Milestone 8 complete on `overhaul/physical-energy`.** `Create(..., RawMaterials=[...])` reconstructs permanent matter from verified stock. Inputs of the output material are used first. An optional registry recipe specifies the mass fractions for the remainder. The operation prices reconstruction and physical state changes, commits consumption with creation, preserves leftovers and records the consumed identities and kilograms. Reconstructed mass incurs zero stabilization. The [language guide](language.md#permanent-reconstruction) includes an example for the Elemental laboratory.
 
 **Verification.** The staged checkpoint passed all 218 unit tests, all 19 browser tests and the production build. The 23 reconstruction unit tests cover multi-source allocation, leftover dimensions, thermal and kinetic pricing, numerical precision, protected reserves, competing casts, stale sources and temporal regrowth. The browser test reconstructs 0.25 kg from a 1 kg water sample and verifies that the 0.75 kg leftover and zero upkeep persist after save, reload and a clock step.
-
-**Resume at Milestone 9.** Use material strength, geometry and condition to model structural failure and compare temporary and permanent objects. Milestones 9–16 remain open.
 
 **Milestone 7 complete on `overhaul/physical-energy`.** The world clock draws stabilization from the suppliers recorded in material provenance. At full efficiency the reference Wood object uses 0.05 ME/s and Iron uses 0.5 ME/s. Older entities have first claim within each simulated second. A shortage removes an unfunded temporary object or the affected addition to world matter. The [world-clock rules](architecture.md#world-clock-stabilization) describe fractional funding, recovery, shared output meters, explicit release and resuming from a save.
 

@@ -25,6 +25,16 @@ The keys in `src/world/materials.ts` identify the records. Laboratory settings e
 
 The supplied values are simulation approximations. Ground represents a mixed material, so its record omits a melting point. Energy has its own category. New ordinary matter draws on the materialization coefficient. Custom matter without this coefficient uses the shared 5,000 J/kg default.
 
+## Structural strength and condition
+
+The static specimen model uses separate tensile, compressive, shear and flexural strength coefficients in Pa. The shipped solids have provisional simulation values for all four modes. Older registries inherit missing mode values for the same built-in solid. Explicit values, including zero strength, take precedence. Custom solids need a coefficient for each mode they support.
+
+Effective strength is the selected coefficient times the origin factor times current `Condition`. World and reconstructed stock have an origin factor of 1. Temporary stock uses `TemporaryStrengthFactor` (default 0.775). A permanent body with temporary additions uses their mass fraction to interpolate between these factors. Unverified legacy bodies use the temporary strength factor conservatively and retain their material on failure. Reinforcement and material anisotropy are outside this model.
+
+For a direct load, breaking force equals effective strength times the loaded cross-section. For bending it equals effective flexural strength times the section modulus divided by the lever arm. Rectangular section modulus is width × depth² / 6. Circular section modulus is π × radius³ / 4. Each receipt reports the undamaged or previously damaged capacity immediately before that load.
+
+At or above capacity, a positive load breaks the specimen immediately. Below capacity, let `r` be force divided by breaking force. Loads at or below `DamageThresholdRatio` (default 0.30) leave condition intact. Above that threshold, subtract `DamageCoefficient × ((r − threshold) / (1 − threshold))²` from condition, with a floor of zero. The default coefficient is 0.15. Both parameters are configurable per material. Damage accrues once per applied load cycle. The updated condition persists in saved worlds and reduces the next breaking point. A fully temporary specimen disappears on failure. Permanent material remains at zero condition, losing any temporary additions.
+
 ## Reference swords
 
 The reference objects use solid, volume-equivalent cuboids for game pricing. The dimensions define the simulated volume, and the registry density determines mass.

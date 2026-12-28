@@ -149,3 +149,22 @@ Successful calls unwrap their Value for ordinary expressions. Save the envelope 
 `Self` always resolves to the executing identity. An ordinary assignment cannot replace it. The experimental `Modify.ReassignExecutor(target)` instruction charges the current executor and hands the next instruction to a compatible target. A bound executor must first be released. Stored entity references retain the identity they originally referenced.
 
 The [operation and parameter reference](operations.md) lists every native signature, value type, unit and property permission.
+## Structural load tests
+
+In the Elemental laboratory, cast the following spell to test two Ground cubes with 1 cm sides under the same tensile load.
+
+```text
+stock = Observe.Detect(Name="Ground sample").First
+t = Create(Ground, Name="Temporary", Geometry=Cube(0.01))
+p = Create(Ground, Name="Permanent", Geometry=Cube(0.01), RawMaterials=[stock])
+Modify.ApplyLoad(t, 85, "Tension")
+Modify.ApplyLoad(p, 85, "Tension")
+```
+
+Each cube has a cross-section of 0.0001 m². With the default Ground profile, the temporary cube fails at 77.5 N and disappears. The permanent cube starts with a 100 N breaking force and survives the first 85 N load at about 90.74% condition. A second identical load causes further damage. The third breaks the permanent specimen, which remains in the world at zero condition with its mass and identity.
+
+`Modify.ApplyLoad` models one cycle on an ideal supported specimen. The operation returns remaining condition, and its receipt gives the failure mode, local axis, applied stress, effective strength and breaking force before damage. The fixture holds the body stationary with zero modeled displacement. The cast pays the usual operation overhead. `Modify.ApplyForce` applies a free-body impulse. Automatic contacts belong to the physical interaction milestone.
+
+Choose `"Tension"`, `"Compression"`, `"Shear"` or `"Bending"` and a nonnegative force in N. The local section normal is `"X"`, `"Y"` or `"Z"`. Cubes and cuboids default to X (length). Rectangular sections normal to X or Y bend through their height, and those normal to Z bend through their width. For a direct load, optional `ContactArea` in m² can limit the loaded patch up to the full cross-section. For bending, optional `LeverArm` in metres sets the load's distance from the evaluated section, up to the specimen span, which is the default.
+
+Cylinders use their circular section normal to Z. Cones also use Z and approximate the section at mid-height with half the base radius. Spheres use a central circular section. A specimen must have a positive mass and a supported solid phase with a configured strength for the mode. Zero-thickness planes have no load-bearing section. The [material registry](material-registry.md#structural-strength-and-condition) describes strength and progressive damage settings.

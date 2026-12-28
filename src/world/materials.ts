@@ -18,6 +18,10 @@ export type Material = {
   ConductivityWPerMK?: number
   TensileStrengthPa?: number
   CompressiveStrengthPa?: number
+  ShearStrengthPa?: number
+  FlexuralStrengthPa?: number
+  DamageThresholdRatio?: number
+  DamageCoefficient?: number
   ElasticModulusPa?: number
   MaterializationJPerKg?: number
   StabilizationWPerKg?: number
@@ -74,6 +78,7 @@ export const defaults: Record<string, Material> = {
   Ground: {
     ...matter, Temperature: 18, Density: 2200, Mass: 2, shape: 'Cube', State: 'solid',
     SpecificHeatJPerKgK: 800, MinTemperatureC: -100, MaxTemperatureC: 300,
+    TensileStrengthPa: 1e6, CompressiveStrengthPa: 10e6, ShearStrengthPa: 2e6, FlexuralStrengthPa: 2e6,
   },
   Air: {
     ...matter, Temperature: 20, Density: 1.225, Mass: 0.2, shape: 'Sphere', State: 'gas',
@@ -84,6 +89,7 @@ export const defaults: Record<string, Material> = {
   Basalt: {
     ...matter, Temperature: 18, Density: 2900, Mass: 3, shape: 'Cube', State: 'solid',
     SpecificHeatJPerKgK: 840, CompressiveStrengthPa: 150e6,
+    TensileStrengthPa: 10e6, ShearStrengthPa: 20e6, FlexuralStrengthPa: 15e6,
     MinTemperatureC: -100, MaxTemperatureC: 800,
   },
   Wood: {
@@ -93,6 +99,7 @@ export const defaults: Record<string, Material> = {
     SpecificHeatJPerKgK: 1700, ConductivityWPerMK: 0.12,
     MinTemperatureC: -50, MaxTemperatureC: 150,
     TensileStrengthPa: 60e6, CompressiveStrengthPa: 35e6, ElasticModulusPa: 10e9,
+    ShearStrengthPa: 8e6, FlexuralStrengthPa: 70e6,
   },
   Iron: {
     ...matter, Temperature: 20, Density: referenceSwords.Iron.density, Mass: 1, shape: 'Cube', State: 'solid',
@@ -102,6 +109,7 @@ export const defaults: Record<string, Material> = {
     MinTemperatureC: -100, MaxTemperatureC: 3200,
     FusionJPerKg: 250_000, VaporizationJPerKg: 6_100_000, ConductivityWPerMK: 80,
     TensileStrengthPa: 200e6, ElasticModulusPa: 200e9,
+    CompressiveStrengthPa: 200e6, ShearStrengthPa: 120e6, FlexuralStrengthPa: 220e6,
   },
 }
 
@@ -138,7 +146,7 @@ function validateMaterial(name: string, m: Material) {
     throw Error('Invalid physical state for ' + name + '.')
   for (const key of [
     'SpecificHeatJPerKgK', 'FusionJPerKg', 'VaporizationJPerKg', 'ConductivityWPerMK',
-    'TensileStrengthPa', 'CompressiveStrengthPa', 'ElasticModulusPa', 'MaterializationJPerKg',
+    'TensileStrengthPa', 'CompressiveStrengthPa', 'ShearStrengthPa', 'FlexuralStrengthPa', 'ElasticModulusPa', 'MaterializationJPerKg',
     'StabilizationWPerKg', 'ReconstructionJPerKg', 'PhenomenonJPerM2',
   ] as const) {
     if (m[key] !== undefined) finite(m[key], name + ' ' + key, 0)
@@ -150,6 +158,11 @@ function validateMaterial(name: string, m: Material) {
     throw Error(name + ' boiling point must exceed its melting point.')
   if (m.TemporaryStrengthFactor !== undefined)
     finite(m.TemporaryStrengthFactor, name + ' TemporaryStrengthFactor', 0.75, 0.8)
+  if (m.DamageThresholdRatio !== undefined) {
+    finite(m.DamageThresholdRatio, name + ' DamageThresholdRatio', 0, 1)
+    if (m.DamageThresholdRatio === 1) throw Error('Damage threshold must be below the breaking point.')
+  }
+  if (m.DamageCoefficient !== undefined) finite(m.DamageCoefficient, name + ' DamageCoefficient', 0, 1)
 }
 
 export function validateReconstructionInputs(name: string, material: Material, registry: Record<string, Material>) {
