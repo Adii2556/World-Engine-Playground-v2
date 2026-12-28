@@ -1,6 +1,8 @@
 # Physical energy overhaul · developer checkpoint
 
-**Milestone 10 complete on `overhaul/physical-energy`.** Swept classical-solid contacts transfer normal momentum, estimate compression damage, split stabilization billing at failure and remember active pairs across save/load. All 241 unit tests and 21 browser tests passed, as did the production build. Current scope and limitations are in [PROGRESS.md](../PROGRESS.md). Resume at Milestone 11.
+**Milestone 11 complete on `overhaul/physical-energy`.** Mastery-gated internal structural control uses paid setup, diminishing returns and independently metered ongoing supply. Shortages remove the extra effect without repairing condition. All 253 unit tests and 22 browser tests passed, as did the production build. Developer-only decisions are in [PROGRESS.md](../PROGRESS.md). Resume at Milestone 12.
+
+**Milestone 10 complete on `overhaul/physical-energy`.** Swept classical-solid contacts transfer normal momentum, estimate compression damage, split stabilization billing at failure and remember active pairs across save/load. All 241 unit tests and 21 browser tests passed, as did the production build. Current scope and limitations are in [PROGRESS.md](../PROGRESS.md).
 
 **Milestone 9 complete on `overhaul/physical-energy`.** Supported loads use mode-specific strength, local cross-sections, bending leverage, material origin and saved condition. The [matched-load experiment](language.md#structural-load-tests) compares temporary and reconstructed Ground under the same 85 N load.
 

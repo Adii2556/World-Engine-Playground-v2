@@ -30,8 +30,11 @@ export function advance(
     if (hit && hit.time > 0 && next === w.time) throw Error('Collision time is below simulation clock precision.')
     if (next > w.time) {
       const elapsed = next - w.time
-      const balances = prepareRecovery(w, elapsed, settings.recoveryPeriod, settings.growthPerCycle, plan.draws)
-      const ledger = prepareStabilizationLedger(w, next, plan.draws)
+      const draws = new Map(plan.draws)
+      for (const [supplier, rate] of plan.extraDraws)
+        draws.set(supplier, finite((draws.get(supplier) ?? 0) + rate, 'Total maintenance rate', 0))
+      const balances = prepareRecovery(w, elapsed, settings.recoveryPeriod, settings.growthPerCycle, draws)
+      const ledger = prepareStabilizationLedger(w, next, plan.draws, plan.extraDraws, draws)
       move(w, elapsed)
       balances()
       ledger()
@@ -39,13 +42,14 @@ export function advance(
       pruneContacts(w, settings.materials)
     }
     if (plan.loss && deadline <= next) {
-      prepareSupplyLoss(w, w.entities[plan.loss.target], plan.loss.supplier)()
+      if (plan.loss.control) delete w.entities[plan.loss.target].reinforcement
+      else prepareSupplyLoss(w, w.entities[plan.loss.target], plan.loss.supplier)()
       losses.push(plan.loss)
     }
     // Finish simultaneous contacts in stable pair order, including at the requested end time.
     for (let simultaneous = 0; hit; simultaneous++) {
       if (simultaneous >= 512 || impacts >= 10_000) throw Error('Collision solver event limit reached.')
-      const impact = resolveCollision(w, settings.materials, hit)
+      const impact = resolveCollision(w, settings.materials, hit, settings.advancedControl ?? {})
       if (impact) {
         impacts++
         onImpact?.(impact)

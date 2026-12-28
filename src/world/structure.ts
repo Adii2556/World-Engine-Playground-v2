@@ -37,7 +37,7 @@ export function structuralStrength(e: Entity, material: Material, mode: Mode) {
 }
 
 export function structuralLoad(e: Entity, material: Material | undefined, forceN: number, mode: string,
-  axis?: string, leverArm?: number, contactArea?: number) {
+  axis?: string, leverArm?: number, contactArea?: number, controlFactor = 1) {
   if (!solidMatter(e, material))
     throw Error('A structural load requires solid ordinary matter with positive mass.')
   if (!Object.hasOwn(strengths, mode)) throw Error('Load mode must be Tension, Compression, Shear or Bending.')
@@ -58,7 +58,7 @@ export function structuralLoad(e: Entity, material: Material | undefined, forceN
   const addedKg = source?.additions?.reduce((sum, share) => sum + share.massKg, 0) ?? 0
   const temporaryFraction = knownPermanent ? Math.min(1, addedKg / e.Mass) : 1
   const strengthFactor = 1 - temporaryFraction * (1 - tempFactor)
-  const effectiveStrengthPa = finite(strength * strengthFactor * conditionBefore, 'Effective strength (Pa)',
+  const effectiveStrengthPa = finite(strength * strengthFactor * conditionBefore * controlFactor, 'Effective strength (Pa)',
     strength > 0 && conditionBefore > 0 ? Number.MIN_VALUE : 0)
 
   let loadArea = area

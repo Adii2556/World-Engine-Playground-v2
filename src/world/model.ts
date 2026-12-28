@@ -40,6 +40,8 @@ export type Entity = {
   Pressure: number
   Resistance: number
   Energy?: Pool
+  discipline?: { mastery: number; control: number }
+  reinforcement?: { supplier: string; powerMEPerSecond: number }
   // The unrounded fraction of the last clock balance, in ME.
   stabilizationCarry?: { balance: number; remainder: number }
   provenance?: MatterProvenance
@@ -57,6 +59,7 @@ export type World = {
   rules?: import('../engine/costs').Settings
   meters?: Record<string, EnergyMeter>
   stabilizationPaid?: Record<string, number>
+  reinforcementPaid?: Record<string, number>
   collisionContacts?: [string, string][]
   name: string
   time: number

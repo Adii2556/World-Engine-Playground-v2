@@ -2,6 +2,8 @@ import { finite } from './units'
 import { type Entity, type Vec, type World } from './model'
 import type { Material } from './materials'
 import { prepareStructuralDamage, section, solidMatter, structuralLoad, structuralStrength } from './structure'
+import { reinforcementFactor } from './reinforcement'
+import type { ControlRules } from '../engine/costs'
 
 const contactSeconds = 0.01
 const axes = ['X', 'Y', 'Z'] as const
@@ -121,7 +123,7 @@ export function firstCollision(w: World, registry: Registry, horizon: number) {
   return best
 }
 
-export function resolveCollision(w: World, registry: Registry, contact: Contact): Impact | undefined {
+export function resolveCollision(w: World, registry: Registry, contact: Contact, control?: Partial<ControlRules>): Impact | undefined {
   const { axis, sign } = contact
   const first = contact.a.entity, second = contact.b.entity
   if (w.entities[first.Identity] !== first || w.entities[second.Identity] !== second) return
@@ -155,7 +157,8 @@ export function resolveCollision(w: World, registry: Registry, contact: Contact)
     const contactArea = Math.min(area, Math.max(area * 0.01, patch))
     for (const { c, localAxis } of sections) {
       if (structuralStrength(c.entity, c.material, 'Compression') === undefined) continue
-      const load = structuralLoad(c.entity, c.material, forceN, 'Compression', localAxis, undefined, contactArea)
+      const load = structuralLoad(c.entity, c.material, forceN, 'Compression', localAxis, undefined, contactArea,
+        reinforcementFactor(w, c.entity, registry, control))
       loads.push({ id: c.entity.Identity, load })
       changes.push(prepareStructuralDamage(w, c.entity, load.conditionAfter))
     }

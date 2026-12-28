@@ -652,7 +652,8 @@ function stepWorldClock() {
     if (!impact.repeatedContact)
       message('world', 'Impact ' + impact.a + ' / ' + impact.b + ' (' + format(impact.impulseNs) + ' N·s).', impact)
   }))
-    message('world', 'Stabilization ended for ' + loss.target + ' (' + loss.supplier + ', ' + loss.reason + ').')
+    message('world', (loss.control ? 'Additional supply ended for ' : 'Stabilization ended for ') + loss.target +
+      ' (' + loss.supplier + ', ' + loss.reason + ').')
 }
 function tick() {
   clearTimeout(clock)

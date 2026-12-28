@@ -25,6 +25,7 @@ import { resizeProvenance, type ReconstructionInput } from '../world/provenance'
 import { prepareReconstruction } from './reconstruction'
 import { prepareSupplyLoss } from '../world/stabilization'
 import { prepareStructuralDamage, structuralLoad } from '../world/structure'
+import { reinforcementFactor } from '../world/reinforcement'
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
@@ -111,7 +112,8 @@ export function prepare(
   }
   if (name === 'Modify.ApplyLoad') {
     const e = get(a.Target)
-    const load = structuralLoad(e, ctx.materials[e.Material], a.Force, a.Mode, a.Axis, a.LeverArm, a.ContactArea)
+    const load = structuralLoad(e, ctx.materials[e.Material], a.Force, a.Mode, a.Axis, a.LeverArm, a.ContactArea,
+      reinforcementFactor(w, e, ctx.materials))
     const damage = prepareStructuralDamage(w, e, load.conditionAfter)
     return {
       target: e.Identity, structuralLoad: load,

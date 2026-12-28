@@ -49,7 +49,22 @@ export const defaultSettings = {
     difficulty: 1,
   },
 }
-export type Settings = typeof defaultSettings
+export const controlDefaults = {
+  minMastery: 0.85, minControl: 0.8, minStability: 0.8, minOutput: 5,
+  minMaintenanceMEPerSecond: 0.01, maxAdditionalMEPerSecond: 20, gain: 0.75, maxFactor: 3,
+}
+export type ControlRules = typeof controlDefaults
+export type Settings = typeof defaultSettings & { advancedControl?: Partial<ControlRules> }
+
+export function controlRules(overrides?: Partial<ControlRules>): ControlRules {
+  const rules = { ...controlDefaults, ...overrides }
+  for (const key of ['minMastery', 'minControl', 'minStability'] as const)
+    finite(rules[key], key, Number.MIN_VALUE, 1)
+  for (const key of ['minOutput', 'minMaintenanceMEPerSecond', 'maxAdditionalMEPerSecond', 'gain'] as const)
+    finite(rules[key], key, Number.MIN_VALUE)
+  finite(rules.maxFactor, 'Strength limit', 1, 10)
+  return rules
+}
 export type PhysicalWork = Partial<Record<'materialization' | 'thermal' | 'phaseChange' | 'phenomenon' | 'kinetic' | 'momentumControl' | 'potential' |
   'structural' | 'reconstruction' | 'spatial' | 'temporal', number>>
 
@@ -97,6 +112,11 @@ export function quote(name: string, action: Action, a: Args, policy: Policy, eff
     heatRemovedJ: action.heatRemovedJ ?? 0, impulseNs: motion?.impulseNs ?? 0, kineticRemovedJ: motion?.kineticRemovedJ ?? 0 }
 }
 export function validateSettings(s: Settings): Settings {
+  if (s.advancedControl !== undefined) {
+    if (!s.advancedControl || typeof s.advancedControl !== 'object' || Array.isArray(s.advancedControl))
+      throw Error('Invalid advanced control settings.')
+    controlRules(s.advancedControl)
+  }
   if (!['additive', 'scaled'].includes(s.cost.mode))
     throw Error('Unknown cost policy.')
   for (const k of Object.keys(basePolicy.operation))

@@ -4,9 +4,11 @@ import { resolveBody } from './geometry'
 import { DEFAULT_STABILIZATION_W_PER_KG } from './materials'
 import { available, removeEntity, type Entity, type World } from './model'
 import { finite, joulesToME } from './units'
+import { controlSupply } from './reinforcement'
 
 type Share = { supplier: string; massKg: number }
-export type SupplyLoss = { target: string; supplier: string; reason: string }
+export type SupplyLoss = { target: string; supplier: string; reason: string; control?: true }
+type SupplyPlan = { draws: Map<string, number>; extraDraws: Map<string, number>; duration: number; loss?: SupplyLoss }
 
 // Prepare the entire change first so voluntary release can use the normal cast transaction.
 export function prepareSupplyLoss(w: World, e: Entity, supplier: string) {
@@ -51,12 +53,38 @@ function coveredTime(availableME: number, rate: number, window: number, scale: n
   return room(availableME, rate * window, scale) >= 0 ? window : availableME / rate
 }
 
-export function planStabilization(w: World, settings: Settings) {
+export function planStabilization(w: World, settings: Settings): SupplyPlan {
   const second = Math.floor(w.time), window = second + 1 - w.time
   const budgets = new Map<string, Budget>()
   const draws = new Map<string, number>()
+  const extraDraws = new Map<string, number>()
   let duration = Infinity
   let loss: SupplyLoss | undefined
+  function budgetFor(owner: Entity) {
+    const supplier = owner.Identity, pool = owner.Energy!
+    let budget = budgets.get(supplier)
+    if (!budget) {
+      const output = outputCapacity(owner)
+      budget = { rate: 0, heldBalance: 0, heldOutput: 0, balance: available(pool) + clockRemainder(owner),
+        balanceScale: pool.Current, recovery: cyclesPerSecond(owner, settings.recoveryPeriod) * pool.Replenishment,
+        output, windowOutput: room(output, meterAt(w, supplier, second).output) }
+      budgets.set(supplier, budget)
+    }
+    return budget
+  }
+  function coverageFor(budget: Budget, rate: number) {
+    const net = Math.max(0, rate - Math.max(0, budget.recovery - budget.rate))
+    const byBalance = coveredTime(room(budget.balance, budget.heldBalance), net, window, budget.balanceScale)
+    const byOutput = room(budget.output, budget.rate + rate) < 0 ? 0 :
+      coveredTime(room(budget.windowOutput, budget.heldOutput), rate, window, budget.output)
+    return { net, coverage: Math.min(byBalance, byOutput),
+      reason: byOutput <= byBalance ? 'output exhausted' : 'usable energy exhausted' }
+  }
+  function reserve(budget: Budget, rate: number, net: number, funded: number) {
+    budget.heldBalance += net * funded
+    budget.heldOutput += rate * funded
+    budget.rate += rate
+  }
   const entities = Object.values(w.entities).filter(e => e.provenance).sort((a, b) =>
     Number(a.Identity.slice(4)) - Number(b.Identity.slice(4)) || (a.Identity < b.Identity ? -1 : 1))
   for (const e of entities) {
@@ -66,7 +94,7 @@ export function planStabilization(w: World, settings: Settings) {
       let shortage: SupplyLoss | undefined
       for (const { supplier, massKg } of group) {
         const owner = w.entities[supplier], pool = owner?.Energy
-        const failure = (reason: string) => ({ draws, duration: 0, loss: { target: e.Identity, supplier, reason } })
+        const failure = (reason: string) => ({ draws, extraDraws, duration: 0, loss: { target: e.Identity, supplier, reason } })
         if (!pool) return failure('supplier unavailable')
         if (e.Condition <= 0) return failure('target condition exhausted')
         const coefficient = settings.materials[e.Material]?.StabilizationWPerKg ?? DEFAULT_STABILIZATION_W_PER_KG
@@ -78,35 +106,38 @@ export function planStabilization(w: World, settings: Settings) {
         } catch {
           return failure('stabilization rate outside numeric range')
         }
-        let budget = budgets.get(supplier)
-        if (!budget) {
-          const output = outputCapacity(owner)
-          budget = { rate: 0, heldBalance: 0, heldOutput: 0, balance: available(pool) + clockRemainder(owner), balanceScale: pool.Current,
-            recovery: cyclesPerSecond(owner, settings.recoveryPeriod) * pool.Replenishment,
-            output, windowOutput: room(output, meterAt(w, supplier, second).output) }
-          budgets.set(supplier, budget)
-        }
-        const net = Math.max(0, rate - Math.max(0, budget.recovery - budget.rate))
-        const byBalance = coveredTime(room(budget.balance, budget.heldBalance), net, window, budget.balanceScale)
-        const byOutput = room(budget.output, budget.rate + rate) < 0 ? 0 :
-          coveredTime(room(budget.windowOutput, budget.heldOutput), rate, window, budget.output)
-        const coverage = Math.min(byBalance, byOutput)
+        const budget = budgetFor(owner)
+        const { net, coverage, reason } = coverageFor(budget, rate)
         if (room(coverage, funded) < 0 || coverage === 0) {
           funded = coverage
-          shortage = { target: e.Identity, supplier, reason: byOutput <= byBalance ? 'output exhausted' : 'usable energy exhausted' }
+          shortage = { target: e.Identity, supplier, reason }
         }
-        if (funded === 0) return { draws, duration: 0, loss: shortage }
+        if (funded === 0) return { draws, extraDraws, duration: 0, loss: shortage }
         reservations.push({ supplier, budget, rate, net })
       }
       // All suppliers of a temporary object must cover the same interval.
       for (const { supplier, budget, rate, net } of reservations) {
-        budget.heldBalance += net * funded
-        budget.heldOutput += rate * funded
-        budget.rate += rate
+        reserve(budget, rate, net, funded)
         draws.set(supplier, budget.rate)
       }
       if (shortage && funded < duration) { duration = funded; loss = shortage }
     }
+  }
+  // Reserve every minimum obligation before optional additional supply.
+  for (const e of entities) {
+    if (!e.reinforcement) continue
+    const supplier = e.reinforcement.supplier
+    const endControl = (reason: string): SupplyLoss => ({ target: e.Identity, supplier, reason, control: true })
+    const supply = controlSupply(w, e, settings.materials, settings.advancedControl)
+    if (!supply) return { draws, extraDraws, duration: 0, loss: endControl('additional supply unavailable') }
+    const budget = budgetFor(supply.owner)
+    if (budget.rate + supply.rate === budget.rate)
+      return { draws, extraDraws, duration: 0, loss: endControl('additional supply below rate precision') }
+    const { net, coverage, reason } = coverageFor(budget, supply.rate)
+    if (coverage === 0) return { draws, extraDraws, duration: 0, loss: endControl(reason) }
+    reserve(budget, supply.rate, net, coverage)
+    extraDraws.set(supplier, finite((extraDraws.get(supplier) ?? 0) + supply.rate, 'Additional supply rate', 0))
+    if (room(coverage, window) < 0 && coverage < duration) { duration = coverage; loss = endControl(reason) }
   }
   if (!loss) {
     // Skip whole fully funded seconds. Reallocate at the start of the first
@@ -117,14 +148,18 @@ export function planStabilization(w: World, settings: Settings) {
       duration = Math.min(duration, Math.max(second + 1, Math.floor(depletedAt)) - w.time)
     }
   }
-  return { draws, duration, loss }
+  return { draws, extraDraws, duration, loss }
 }
 
-export function prepareStabilizationLedger(w: World, end: number, draws: ReadonlyMap<string, number>) {
+export function prepareStabilizationLedger(w: World, end: number, draws: ReadonlyMap<string, number>,
+  extraDraws: ReadonlyMap<string, number>, totalDraws: ReadonlyMap<string, number>) {
   const lastSecond = Math.ceil(end) - 1
   const updates: Array<() => void> = []
-  for (const [id, rate] of draws) {
-    const total = finite((w.stabilizationPaid?.[id] ?? 0) + rate * (end - w.time), 'Total stabilization (ME)', 0)
+  for (const [id, rate] of totalDraws) {
+    const elapsedTotal = end - w.time
+    const base = draws.get(id) ?? 0, extra = extraDraws.get(id) ?? 0
+    const total = finite((w.stabilizationPaid?.[id] ?? 0) + base * elapsedTotal, 'Total stabilization (ME)', 0)
+    const controlTotal = finite((w.reinforcementPaid?.[id] ?? 0) + extra * elapsedTotal, 'Total additional supply (ME)', 0)
     const meter = meterAt(w, id, lastSecond)
     const elapsed = end - Math.max(w.time, lastSecond)
     const updated = withOutput(meter, rate * elapsed)
@@ -134,9 +169,9 @@ export function prepareStabilizationLedger(w: World, end: number, draws: Readonl
       delete updated.outputRemainder
     }
     updates.push(() => {
-      const paid = w.stabilizationPaid ??= {}
       const meters = w.meters ??= {}
-      paid[id] = total
+      if (base) (w.stabilizationPaid ??= {})[id] = total
+      if (extra) (w.reinforcementPaid ??= {})[id] = controlTotal
       meters[id] = updated
     })
   }

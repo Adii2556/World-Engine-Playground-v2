@@ -77,6 +77,16 @@ export function validateWorld(w: World) {
     const body = restoreBody(e, legacy)
     bodies.set(e, { ...body, provenance: validateProvenance(w, e, body.Mass) })
     const p = e.Energy
+    if (e.discipline !== undefined) {
+      if (!e.discipline || !p || e.kind !== 'living') throw Error('Invalid caster discipline.')
+      finite(e.discipline.mastery, 'Mastery', 0, 1)
+      finite(e.discipline.control, 'Control', 0, 1)
+    }
+    if (e.reinforcement !== undefined) {
+      if (!e.reinforcement || e.kind !== 'matter' || p || e.provenance?.origin !== 'temporary' ||
+          e.reinforcement.supplier !== e.provenance.supplier) throw Error('Invalid additional supply assignment.')
+      finite(e.reinforcement.powerMEPerSecond, 'Additional supply rate', Number.MIN_VALUE)
+    }
     if (e.stabilizationCarry !== undefined) {
       if (!p || !e.stabilizationCarry) throw Error('Invalid stabilization balance remainder.')
       const balance = finite(e.stabilizationCarry.balance, 'Rounded stabilization balance', 0)
@@ -129,12 +139,13 @@ export function validateWorld(w: World) {
       finite(m.outputRemainder, 'Output meter remainder', -ulp, ulp)
     }
   }
-  if (w.stabilizationPaid !== undefined) {
-    if (!w.stabilizationPaid || typeof w.stabilizationPaid !== 'object' || Array.isArray(w.stabilizationPaid))
-      throw Error('Invalid stabilization ledger.')
-    for (const [id, amount] of Object.entries(w.stabilizationPaid)) {
-      if (!/^ENT-\d+$/.test(id) || Number(id.slice(4)) >= w.next) throw Error('Invalid stabilization supplier.')
-      finite(amount, 'Stabilization paid', 0)
+  for (const ledger of [w.stabilizationPaid, w.reinforcementPaid]) {
+    if (ledger === undefined) continue
+    if (!ledger || typeof ledger !== 'object' || Array.isArray(ledger))
+      throw Error('Invalid maintenance ledger.')
+    for (const [id, amount] of Object.entries(ledger)) {
+      if (!/^ENT-\d+$/.test(id) || Number(id.slice(4)) >= w.next) throw Error('Invalid maintenance supplier.')
+      finite(amount, 'Maintenance paid', 0)
     }
   }
   for (const [e, body] of bodies) Object.assign(e, body)

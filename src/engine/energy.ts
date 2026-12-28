@@ -3,6 +3,7 @@ import { addWithRemainder } from '../world/units'
 import type { Action, Args, Context } from './native'
 import { quote, basePolicy, type Policy } from './costs'
 import type { Machine } from './runtime'
+import { prepareControlTransfer } from '../world/reinforcement'
 export class Exhausted extends Error {}
 export function meterAt(w: World, id: string, second: number): EnergyMeter {
   const meter = w.meters?.[id]
@@ -21,13 +22,15 @@ export function outputCapacity(e: Entity) {
 export function transfer(
   name: string,
   a: Args,
-  { world: w, self }: Context,
+  ctx: Context,
 ): Action | undefined {
   if (name !== 'Modify.TransferEnergy') return
+  const { world: w, self } = ctx
   const recipient = entity(w, a.Target.id),
     source = self.Energy!,
     dest = recipient.Energy
-  if (!dest || recipient.Identity === self.Identity)
+  if (!dest) return prepareControlTransfer(recipient, a.Amount, ctx)
+  if (recipient.Identity === self.Identity)
     throw Error('Transfer requires a different compatible recipient.')
   const amount = finite(a.Amount, 'Amount', 0),
     delivered = finite(amount * finite(dest.Efficiency, 'Recipient efficiency', 0, 1) *

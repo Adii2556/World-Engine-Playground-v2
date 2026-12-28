@@ -17,6 +17,7 @@ export function scenario(i = 1) {
     ...defaults.Ground, kind: 'living', Mass: 70, Temperature: 37,
   })
   mage.Energy = pool(capacity)
+  if (i === 3) mage.discipline = { mastery: 0.95, control: 0.95 }
   mage.Energy.Replenishment = i > 1 && i < 4 ? 20 : 7
   w.executor = mage.Identity
   if (i === 0) return w
