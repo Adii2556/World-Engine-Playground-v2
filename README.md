@@ -57,6 +57,9 @@ The build type-checks the project and writes the self-contained production HTML.
 
 ## Documentation
 
+- [Comprehensive user guide](docs/USER_GUIDE.md)
+- [Spell programming cheatsheet and verified examples](docs/SPELL_CHEATSHEET.md)
+- [Importable Guide laboratory](docs/examples/guide-laboratory.json)
 - [Pre-change comparison matrix](docs/comparison.md)
 - [Implementation decisions and verification](docs/implementation-report.md)
 - [Language grammar, types and magical laws](docs/language.md)

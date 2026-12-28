@@ -1,0 +1,797 @@
+{
+  "version": 2,
+  "kind": "scenario",
+  "world": {
+    "version": 2,
+    "geometryVersion": 1,
+    "provenanceVersion": 1,
+    "name": "Guide laboratory",
+    "time": 0,
+    "next": 9,
+    "executor": "ENT-001",
+    "entities": {
+      "ENT-001": {
+        "Identity": "ENT-001",
+        "Name": "Magician",
+        "Material": "Human",
+        "kind": "living",
+        "provenance": {
+          "origin": "world"
+        },
+        "Position": [
+          -2,
+          -1,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 37,
+        "Mass": 70,
+        "Density": 2200,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Cube",
+          "dims": {
+            "Length": 1
+          }
+        },
+        "Condition": 1,
+        "Angle": 0,
+        "TimeRate": 1,
+        "Pressure": 101325,
+        "Resistance": 1,
+        "bound": false,
+        "scale": 1,
+        "isolated": false,
+        "Energy": {
+          "Current": 200,
+          "Maximum": 200,
+          "VitalReserve": 5,
+          "Replenishment": 7,
+          "Output": 100,
+          "Input": 100,
+          "Efficiency": 1,
+          "Stability": 1
+        }
+      },
+      "ENT-002": {
+        "Identity": "ENT-002",
+        "Name": "Aether crystal",
+        "Material": "Crystal",
+        "kind": "crystal",
+        "Position": [
+          2,
+          2,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 18,
+        "Mass": 2,
+        "Density": 2200,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Cube",
+          "dims": {
+            "Length": 1
+          }
+        },
+        "Condition": 1,
+        "Angle": 0,
+        "TimeRate": 1,
+        "Pressure": 101325,
+        "Resistance": 1,
+        "bound": false,
+        "scale": 1,
+        "isolated": false,
+        "Energy": {
+          "Current": 40,
+          "Maximum": 120,
+          "VitalReserve": 0,
+          "Replenishment": 0,
+          "Output": 100,
+          "Input": 100,
+          "Efficiency": 1,
+          "Stability": 1
+        }
+      },
+      "ENT-003": {
+        "Identity": "ENT-003",
+        "Name": "Water sample",
+        "Material": "Water",
+        "kind": "matter",
+        "provenance": {
+          "origin": "world"
+        },
+        "Position": [
+          2,
+          -2.4,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 20,
+        "Mass": 1,
+        "Density": 1000,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Sphere",
+          "dims": {
+            "Radius": 0.06203504908994001
+          }
+        },
+        "Condition": 1,
+        "Angle": 0,
+        "TimeRate": 1,
+        "Pressure": 101325,
+        "Resistance": 1,
+        "bound": false,
+        "scale": 1,
+        "isolated": false
+      },
+      "ENT-004": {
+        "Identity": "ENT-004",
+        "Name": "Ground sample",
+        "Material": "Ground",
+        "kind": "matter",
+        "provenance": {
+          "origin": "world"
+        },
+        "Position": [
+          -2.4,
+          2.4,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 18,
+        "Mass": 2,
+        "Density": 2200,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Cube",
+          "dims": {
+            "Length": 0.09687293061514643
+          }
+        },
+        "Condition": 1,
+        "Angle": 0,
+        "TimeRate": 1,
+        "Pressure": 101325,
+        "Resistance": 1,
+        "bound": false,
+        "scale": 1,
+        "isolated": false
+      },
+      "ENT-005": {
+        "Identity": "ENT-005",
+        "Name": "Guide Basalt",
+        "Material": "Basalt",
+        "kind": "matter",
+        "provenance": {
+          "origin": "world"
+        },
+        "Position": [
+          4,
+          0,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 18,
+        "Mass": 3,
+        "Density": 2900,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Cube",
+          "dims": {
+            "Length": 0.101136460926689
+          }
+        },
+        "Condition": 1,
+        "Angle": 0,
+        "TimeRate": 1,
+        "Pressure": 101325,
+        "Resistance": 1,
+        "bound": false,
+        "scale": 1,
+        "isolated": false
+      },
+      "ENT-006": {
+        "Identity": "ENT-006",
+        "Name": "Guide Wood",
+        "Material": "Wood",
+        "kind": "matter",
+        "provenance": {
+          "origin": "world"
+        },
+        "Position": [
+          4,
+          1,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 20,
+        "Mass": 1,
+        "Density": 600,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Cube",
+          "dims": {
+            "Length": 0.11856311014966875
+          }
+        },
+        "Condition": 1,
+        "Angle": 0,
+        "TimeRate": 1,
+        "Pressure": 101325,
+        "Resistance": 1,
+        "bound": false,
+        "scale": 1,
+        "isolated": false
+      },
+      "ENT-007": {
+        "Identity": "ENT-007",
+        "Name": "Guide Iron",
+        "Material": "Iron",
+        "kind": "matter",
+        "provenance": {
+          "origin": "world"
+        },
+        "Position": [
+          4,
+          2,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 20,
+        "Mass": 1,
+        "Density": 7870,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Cube",
+          "dims": {
+            "Length": 0.050273804953301617
+          }
+        },
+        "Condition": 1,
+        "Angle": 0,
+        "TimeRate": 1,
+        "Pressure": 101325,
+        "Resistance": 1,
+        "bound": false,
+        "scale": 1,
+        "isolated": false
+      },
+      "ENT-008": {
+        "Identity": "ENT-008",
+        "Name": "Guide Flame",
+        "Material": "Fire",
+        "kind": "phenomenon",
+        "Position": [
+          4,
+          3,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 600,
+        "Mass": 0.1,
+        "Density": 0.3,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Cone",
+          "dims": {
+            "Radius": 0.5,
+            "Height": 1
+          }
+        },
+        "Condition": 1,
+        "Angle": 0,
+        "TimeRate": 1,
+        "Pressure": 101325,
+        "Resistance": 1,
+        "bound": false,
+        "scale": 1,
+        "isolated": false
+      }
+    },
+    "links": [],
+    "transfers": [],
+    "rules": {
+      "cost": {
+        "operation": {
+          "Observe": 0.12,
+          "Create": 1.5,
+          "Modify": 0.35,
+          "Destroy": 0.6,
+          "Spatial": 2,
+          "Temporal": 1.25
+        },
+        "magnitude": 0.008,
+        "quantity": 0.035,
+        "complexity": 0.05,
+        "precision": 0.04,
+        "duration": 0.03,
+        "resistance": 0.02,
+        "maintenance": 0.015,
+        "momentumJPerNs": 1,
+        "loadJPerN": 0.1,
+        "information": 0.006,
+        "portalJPerMeter": 250,
+        "spatialScaleJPerDoubling": 500,
+        "spatialIsolationJ": 500,
+        "temporalRateJPerUnit": 1000,
+        "temporalReverseJPerSecond": 250,
+        "temporalReverseJPerMeter": 250,
+        "spacetimeUpkeepPerSecond": 0.1,
+        "mode": "additive"
+      },
+      "materialRegistryVersion": 3,
+      "materials": {
+        "Water": {
+          "kind": "matter",
+          "MaterializationJPerKg": 5000,
+          "StabilizationWPerKg": 5,
+          "ReconstructionJPerKg": 1000,
+          "TemporaryStrengthFactor": 0.775,
+          "CoolingWorkRatio": 0.25,
+          "Temperature": 20,
+          "Density": 1000,
+          "Mass": 1,
+          "shape": "Sphere",
+          "State": "liquid",
+          "SpecificHeatJPerKgK": 4200,
+          "MeltingPointC": 0,
+          "BoilingPointC": 100,
+          "MinTemperatureC": -100,
+          "MaxTemperatureC": 400,
+          "FusionJPerKg": 334000,
+          "VaporizationJPerKg": 2260000,
+          "ConductivityWPerMK": 0.6
+        },
+        "Fire": {
+          "kind": "phenomenon",
+          "Temperature": 600,
+          "Density": 0.3,
+          "Mass": 0.1,
+          "shape": "Cone",
+          "PhenomenonJPerM2": 5000,
+          "PhenomenonTemperatureExponent": 2,
+          "MinTemperatureC": 200,
+          "MaxTemperatureC": 2500
+        },
+        "Ground": {
+          "kind": "matter",
+          "MaterializationJPerKg": 5000,
+          "StabilizationWPerKg": 5,
+          "ReconstructionJPerKg": 1000,
+          "TemporaryStrengthFactor": 0.775,
+          "CoolingWorkRatio": 0.25,
+          "Temperature": 18,
+          "Density": 2200,
+          "Mass": 2,
+          "shape": "Cube",
+          "State": "solid",
+          "SpecificHeatJPerKgK": 800,
+          "MinTemperatureC": -100,
+          "MaxTemperatureC": 300,
+          "TensileStrengthPa": 1000000,
+          "CompressiveStrengthPa": 10000000,
+          "ShearStrengthPa": 2000000,
+          "FlexuralStrengthPa": 2000000
+        },
+        "Air": {
+          "kind": "matter",
+          "MaterializationJPerKg": 5000,
+          "StabilizationWPerKg": 5,
+          "ReconstructionJPerKg": 1000,
+          "TemporaryStrengthFactor": 0.775,
+          "CoolingWorkRatio": 0.25,
+          "Temperature": 20,
+          "Density": 1.225,
+          "Mass": 0.2,
+          "shape": "Sphere",
+          "State": "gas",
+          "SpecificHeatJPerKgK": 1000,
+          "ConductivityWPerMK": 0.026,
+          "MinTemperatureC": -100,
+          "MaxTemperatureC": 500
+        },
+        "Energy": {
+          "kind": "energy",
+          "Temperature": 20,
+          "Density": 0,
+          "Mass": 0,
+          "shape": "Sphere"
+        },
+        "Basalt": {
+          "kind": "matter",
+          "MaterializationJPerKg": 5000,
+          "StabilizationWPerKg": 5,
+          "ReconstructionJPerKg": 1000,
+          "TemporaryStrengthFactor": 0.775,
+          "CoolingWorkRatio": 0.25,
+          "Temperature": 18,
+          "Density": 2900,
+          "Mass": 3,
+          "shape": "Cube",
+          "State": "solid",
+          "SpecificHeatJPerKgK": 840,
+          "CompressiveStrengthPa": 150000000,
+          "TensileStrengthPa": 10000000,
+          "ShearStrengthPa": 20000000,
+          "FlexuralStrengthPa": 15000000,
+          "MinTemperatureC": -100,
+          "MaxTemperatureC": 800
+        },
+        "Wood": {
+          "kind": "matter",
+          "MaterializationJPerKg": 104166.66666666666,
+          "StabilizationWPerKg": 520.8333333333333,
+          "ReconstructionJPerKg": 1000,
+          "TemporaryStrengthFactor": 0.775,
+          "CoolingWorkRatio": 0.25,
+          "Temperature": 20,
+          "Density": 600,
+          "Mass": 1,
+          "shape": "Cube",
+          "State": "solid",
+          "SpecificHeatJPerKgK": 1700,
+          "ConductivityWPerMK": 0.12,
+          "MinTemperatureC": -50,
+          "MaxTemperatureC": 150,
+          "TensileStrengthPa": 60000000,
+          "CompressiveStrengthPa": 35000000,
+          "ElasticModulusPa": 10000000000,
+          "ShearStrengthPa": 8000000,
+          "FlexuralStrengthPa": 70000000
+        },
+        "Iron": {
+          "kind": "matter",
+          "MaterializationJPerKg": 190597.2045743329,
+          "StabilizationWPerKg": 1588.3100381194408,
+          "ReconstructionJPerKg": 1000,
+          "TemporaryStrengthFactor": 0.775,
+          "CoolingWorkRatio": 0.25,
+          "Temperature": 20,
+          "Density": 7870,
+          "Mass": 1,
+          "shape": "Cube",
+          "State": "solid",
+          "SpecificHeatJPerKgK": 450,
+          "MeltingPointC": 1538,
+          "BoilingPointC": 2860,
+          "MinTemperatureC": -100,
+          "MaxTemperatureC": 3200,
+          "FusionJPerKg": 250000,
+          "VaporizationJPerKg": 6100000,
+          "ConductivityWPerMK": 80,
+          "TensileStrengthPa": 200000000,
+          "ElasticModulusPa": 200000000000,
+          "CompressiveStrengthPa": 200000000,
+          "ShearStrengthPa": 120000000,
+          "FlexuralStrengthPa": 220000000
+        }
+      },
+      "tiers": {
+        "intermediate": 20,
+        "advanced": 50
+      },
+      "recoveryPeriod": 60,
+      "growthPerCycle": 0,
+      "classification": {
+        "structure": 1,
+        "precision": 1,
+        "scale": 1,
+        "knowledge": 1,
+        "cost": 1,
+        "difficulty": 1
+      }
+    },
+    "blueprints": {
+      "Guide Water": {
+        "Name": "Water sample",
+        "Material": "Water",
+        "kind": "matter",
+        "Position": [
+          2,
+          -2.4,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 20,
+        "Mass": 1,
+        "Condition": 1,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Sphere",
+          "dims": {
+            "Radius": 0.06203504908994001
+          }
+        },
+        "Angle": 0,
+        "Density": 1000,
+        "Pressure": 101325,
+        "Resistance": 1
+      },
+      "Guide Ground": {
+        "Name": "Ground sample",
+        "Material": "Ground",
+        "kind": "matter",
+        "Position": [
+          -2.4,
+          2.4,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 18,
+        "Mass": 2,
+        "Condition": 1,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Cube",
+          "dims": {
+            "Length": 0.09687293061514643
+          }
+        },
+        "Angle": 0,
+        "Density": 2200,
+        "Pressure": 101325,
+        "Resistance": 1
+      },
+      "Guide Crystal": {
+        "Name": "Aether crystal",
+        "Material": "Crystal",
+        "kind": "crystal",
+        "Position": [
+          2,
+          2,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 18,
+        "Mass": 2,
+        "Condition": 1,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Cube",
+          "dims": {
+            "Length": 1
+          }
+        },
+        "Angle": 0,
+        "Density": 2200,
+        "Pressure": 101325,
+        "Resistance": 1
+      },
+      "Guide Magician": {
+        "Name": "Magician",
+        "Material": "Human",
+        "kind": "living",
+        "Position": [
+          -2,
+          -1,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 37,
+        "Mass": 70,
+        "Condition": 1,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Cube",
+          "dims": {
+            "Length": 1
+          }
+        },
+        "Angle": 0,
+        "Density": 2200,
+        "Pressure": 101325,
+        "Resistance": 1
+      },
+      "Guide Fire": {
+        "Name": "Guide Flame",
+        "Material": "Fire",
+        "kind": "phenomenon",
+        "Position": [
+          4,
+          3,
+          0
+        ],
+        "Direction": [
+          0,
+          1,
+          0
+        ],
+        "Velocity": [
+          0,
+          0,
+          0
+        ],
+        "Acceleration": [
+          0,
+          0,
+          0
+        ],
+        "Temperature": 600,
+        "Mass": 0.1,
+        "Condition": 1,
+        "Geometry": {
+          "tag": "geometry",
+          "shape": "Cone",
+          "dims": {
+            "Radius": 0.5,
+            "Height": 1
+          }
+        },
+        "Angle": 0,
+        "Density": 0.3,
+        "Pressure": 101325,
+        "Resistance": 1
+      }
+    }
+  }
+}
