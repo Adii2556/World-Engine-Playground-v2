@@ -3,6 +3,8 @@ import type { Extension } from './native'
 import { physicalChange } from './physical'
 import { resizeProvenance } from '../world/provenance'
 import { checkLivingGrowth } from '../world/biology'
+import { accessUnits, blueprintInformation } from './information'
+import { controlTask, geometryChannels } from './task'
 export const special: Extension = (name, a, ctx) => {
   const w = ctx.world
   if (!['Spatial', 'Temporal'].includes(name.split('.')[0])) return
@@ -29,12 +31,16 @@ export const special: Extension = (name, a, ctx) => {
   }
   if (name === 'Temporal.Reverse') {
     const e = entity(w, a.State.id)
-    const restored = structuredClone(a.State.data)
+    const restored: ReturnType<typeof physical> = structuredClone(a.State.data)
     if (restored.kind !== e.kind || restored.Material !== e.Material) throw Error('Temporal state category or material conflicts with target.')
     checkLivingGrowth(e, restored.Mass)
     const provenance = resizeProvenance(e, restored.Mass, ctx.self.Identity)
     return {
       target: e.Identity,
+      ...controlTask(geometryChannels(restored.Geometry) + Number(e.Mass !== restored.Mass) +
+        Number(e.Temperature !== restored.Temperature) + Number(e.Condition !== restored.Condition) +
+        restored.Velocity.filter((v, i) => v !== e.Velocity[i]).length +
+        restored.Position.filter((v, i) => v !== e.Position[i]).length),
       quantity: e.kind === 'matter' || e.kind === 'projection' ? Math.max(0, restored.Mass - e.Mass) : 0,
       ...physicalChange(e, restored, ctx.materials),
       apply: () => {
@@ -48,6 +54,7 @@ export const special: Extension = (name, a, ctx) => {
   if (name === 'Temporal.Record')
     return {
       target,
+      ...blueprintInformation(e, accessUnits(ctx.self, e)),
       apply: () => ({
         tag: 'record',
         id: target,
@@ -61,6 +68,7 @@ export const special: Extension = (name, a, ctx) => {
     const link = { a: target, b: other.Identity }
     return {
       target,
+      ...controlTask(2),
       apply: () => {
         if (
           !w.links.some(

@@ -589,15 +589,23 @@ function estimate() {
     'Projected consumption: ' +
       format(lastEstimate) +
       ' ME · ' +
-      preview.reason,
+      (preview.rehearsalBlocked ? 'Live discovery required at line ' + preview.line :
+        preview.state === 'finished' ? 'Completed' : 'Rehearsal stopped at line ' + preview.line),
     {
       classification: classify(program!, preview, settings.classification, settings.tiers),
       physicalJ: preview.consumption.physicalJ,
       heatRemovedJ: preview.consumption.heatRemovedJ,
       kineticRemovedJ: preview.consumption.kineticRemovedJ,
       operations: preview.logs
-        .filter((e) => e.details)
-        .map((e) => ({ operation: e.text, ...e.details })),
+        .filter(e => e.details?.operation)
+        .map(e => {
+          const { value, reconstructionInputs, ...pricing } = e.details!
+          return { ...pricing, ...(reconstructionInputs && {
+            reconstructionInputs: reconstructionInputs.map((input: { material: string; id: string; massKg: number }) => ({
+              id: input.id, massKg: input.massKg, material: knowsMaterial(world, input.material) ? input.material : undefined,
+            })),
+          }) }
+        }),
     },
   )
 }

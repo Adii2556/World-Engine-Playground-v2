@@ -1,0 +1,40 @@
+import { expect, test } from '@playwright/test'
+
+test('estimates information and precision costs without exposing rehearsal discoveries', async ({ page }) => {
+  await page.goto(new URL('../../dist/index.html', import.meta.url).href)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Save').click()
+  await page.evaluate(() => {
+    const key = 'world-engine.workspace.v2', data = JSON.parse(localStorage.getItem(key)!)
+    data.settings.materials.HiddenAlloy = { ...data.settings.materials.Ground }
+    data.world.rules = data.settings
+    Object.assign(data.world.entities['ENT-004'], { Name: 'Mystery sample', Material: 'HiddenAlloy' })
+    localStorage.setItem(key, JSON.stringify(data))
+  })
+  await page.reload()
+  await page.getByLabel('Spell source').fill(`X=Observe.Detect(Name="Mystery sample",Precision=2).First
+I=Observe.Identify(X)
+Print(I)
+M=Observe.Material(Observe(X.Material))
+Y=Create(M,Mass=0.5,RawMaterials=[X],Precision=2)
+Modify(Y.Name,I)`)
+  await button('Estimate spell cost').click()
+  const estimateText = await page.locator('.log.estimate').last().textContent()
+  expect(estimateText).not.toContain('HiddenAlloy')
+  const preview = JSON.parse((await page.locator('.log.estimate pre').last().textContent())!)
+  expect(estimateText).toContain('Live discovery required')
+  expect(preview.operations.at(-1).operation).toBe('Observe.Identify')
+  const detection = preview.operations.find((entry: { operation: string }) => entry.operation === 'Observe.Detect')
+  expect(detection.breakdown.information).toBeGreaterThan(0)
+  expect(detection.breakdown.precision).toBeGreaterThan(0)
+  await button('Save').click()
+  const before = await page.evaluate(() => JSON.parse(localStorage.getItem('world-engine.workspace.v2')!).world)
+  expect(before.discoveries ?? []).not.toContain('HiddenAlloy')
+  await button('Run').click()
+  await expect(page.locator('#runtime-state')).toHaveText('Completed')
+  await expect(page.locator('#logs')).toContainText('HiddenAlloy')
+  const actual = (await page.locator('.log.operation pre').allTextContents()).map(text => JSON.parse(text))
+    .find(entry => entry.operation === 'Observe.Detect')
+  expect(actual.breakdown).toEqual(detection.breakdown)
+  expect(actual.actual).toBe(detection.estimated)
+})

@@ -53,7 +53,7 @@ Create(Observe.Material("Wood"),Geometry=Cuboid(1,0.04,0.020))
 Create(Observe.Material("Iron"),Geometry=Cuboid(1,0.04,0.005))
 ```
 
-At rest, at the registry temperature and full executor efficiency, the initial materialization components are 10 ME and 60 ME. The default two-argument `Create` adds 1.60 ME of casting overhead. Its receipts therefore show 11.60 ME and 61.60 ME respectively. Material lookup has its own receipt. The estimate and live cast use the same coefficients.
+At rest, at the registry temperature and full executor efficiency, the initial materialization components are 10 ME and 60 ME. The reference cuboid creation task adds 1.60 ME of casting overhead when the caster has no other active supply obligations. Its receipts therefore show 11.60 ME and 61.60 ME respectively. Material lookup has its own receipt. The estimate and live cast use the same coefficients.
 
 ### Stabilization on the world clock
 

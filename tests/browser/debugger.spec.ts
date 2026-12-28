@@ -35,7 +35,7 @@ test('uses the estimated materialization work and fee in the live operation log'
   await page.getByRole('button', { name: 'Estimate spell cost' }).click()
   const estimate = JSON.parse((await page.locator('.log.estimate pre').last().textContent())!)
   const quoted = estimate.operations.find((entry: { operation: string }) => entry.operation === 'Create')
-  expect(quoted).toMatchObject({ physicalJ: 10_000, supplyME: 2, estimated: 3.6 })
+  expect(quoted).toMatchObject({ physicalJ: 10_000, supplyME: 2, estimated: 3.55 })
   await expect(page.locator('#entity-count')).toHaveText('4')
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.locator('#runtime-state')).toHaveText('Completed')

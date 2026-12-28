@@ -1,6 +1,8 @@
 # Physical energy overhaul · developer checkpoint
 
-**Milestone 12 complete on `overhaul/physical-energy`.** Explicit biological incorporation discards temporary kilograms and accepts only verified compatible permanent intake. Living-mass growth cannot bypass that boundary through direct edits or temporal regrowth. Physical blueprint copies are temporary, supplied projections, and external impacts retain their effects after dematerialization. All 265 unit tests, 23 browser tests and the production build passed. Resume at Milestone 13.
+**Milestone 13 complete on `overhaul/physical-energy`.** Observation costs now use information depth, access, scope, filtering and result counts. Complexity and precision derive from the resolved task, active obligations and independent channels. Rehearsals stop at undiscovered material observations until live discovery. All 276 unit tests, 24 browser tests and the production build passed. Resume at Milestone 14.
+
+**Milestone 12 complete on `overhaul/physical-energy`.** Explicit biological incorporation discards temporary kilograms and accepts only verified compatible permanent intake. Living-mass growth cannot bypass that boundary through direct edits or temporal regrowth. Physical blueprint copies are temporary, supplied projections, and external impacts retain their effects after dematerialization. All 265 unit tests, 23 browser tests and the production build passed.
 
 **Milestone 11 complete on `overhaul/physical-energy`.** Mastery-gated internal structural control uses paid setup, diminishing returns and independently metered ongoing supply. Shortages remove the extra effect without repairing condition. All 253 unit tests and 22 browser tests passed, as did the production build. Developer-only decisions are in [PROGRESS.md](../PROGRESS.md).
 

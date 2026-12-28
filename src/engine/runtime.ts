@@ -90,6 +90,8 @@ export class Machine {
   spent = 0
   readonly consumption = { components: {} as Record<string, number>, physicalJ: 0, heatRemovedJ: 0, kineticRemovedJ: 0, sent: 0, received: 0, loss: 0 }
   maxScale = 0
+  readonly taskMetrics = { complexity: 0, information: 0, precision: 0 }
+  rehearsalBlocked = false
   reason = ''
   line = 1
   lastLocation?: Loc
@@ -104,6 +106,7 @@ export class Machine {
       budget?: number
       policy?: Policy
       trace?: boolean
+      rehearsal?: boolean
     } = {},
   ) {
     this.executorId = executor
@@ -393,6 +396,20 @@ export class Machine {
           const payment = custom == null
             ? prepareCharge(a.name, action, args, this, this.options.policy ?? this.world.rules?.cost)
             : undefined
+          // A rehearsal may quote the discovery attempt, but it must not use
+          // its result to execute later branches or expose hidden material data.
+          if (this.options.rehearsal && action.discoveryRequired) {
+            payment?.commit()
+            this.completed++
+            this.rehearsalBlocked = true
+            this.log('operation', a.name + ' → Discovery required', {
+              ...(payment?.details ?? custom), operation: a.name, target: action.target,
+              elapsedMs: performance.now() - started,
+            })
+            this.result = { tag: 'envelope', Status: 'Interrupted', Value: null, Error: 'Live discovery required.', Progress: 0 }
+            this.finish('interrupted', 'Live discovery required.')
+            break
+          }
           const value = action.apply()
           payment?.commit()
           const details = payment?.details ?? custom
@@ -472,5 +489,5 @@ export class Machine {
 
 export function estimateProgram(program: Program, world: World, executor = world.executor,
   options: Pick<Machine['options'], 'materials' | 'policy' | 'budget'> = {}) {
-  return new Machine(program, structuredClone(world), executor, { budget: 3000, ...options }).run()
+  return new Machine(program, structuredClone(world), executor, { budget: 3000, ...options, rehearsal: true }).run()
 }

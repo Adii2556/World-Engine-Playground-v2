@@ -182,3 +182,17 @@ Print(retained)
 This returns zero and leaves the organism's mass and condition as they were. Merely touching or colliding with an external object is not incorporation. An impact can leave persistent changes to condition and momentum even when the temporary object later disappears. The boundary model has no digestion or tissue regeneration. Healing existing condition remains available, while direct and temporal living-mass increases require permanent input.
 
 Creating a copy of a scanned living entity produces a temporary projection with its own supplier and no energy storage. Projections destabilize on structural failure or loss of stabilization. They cannot serve as a living target or permanent ingredient.
+
+## Information and precision
+
+Observation receipts separate information units from physical work. A property reading uses its depth and the logarithmic distance from the executor. Search and detection use the region extent, candidates examined, filters and returned references. Scans and blueprint retrieval charge for their physical data fields. Identification uses structural and category proxies, including the complexity of a known material's configured composition. Estimates quote an undiscovered material observation and stop there until the material is discovered through live execution, so later pricing cannot depend on its hidden result.
+
+Task complexity reflects resolved geometry and independent control channels. A cuboid requires more geometric control than a sphere, while equivalent mass and quantity spell arguments cost the same. Existing supplier obligations add a small logarithmic coordination fee.
+
+```text
+near = Observe.Detect(Radius=2, Precision=2)
+temperature = Observe(Self.Temperature, Precision=4)
+Create(Water, Mass=1, Geometry=Cube(0.1), Precision=4)
+```
+
+`Precision` is a nonnegative requested resolution level. Each level costs the precision coefficient times the numeric control or observation channels involved. Categorical values have no additional numeric resolution charge. The deterministic simulation returns the same supported properties at every resolution level. Information and precision are separate ME overhead components; physical work continues to use J/ME conversion and executor efficiency. The laboratory settings expose the information, complexity and precision coefficients.

@@ -17,39 +17,39 @@ Arguments use their declared order or case-sensitive names. A question mark mark
 | `Count(Items List)` | `Number` | Number of items in a list. |
 | `First(Items List)` | `Element` | First item of a nonempty list. |
 | `Last(Items List)` | `Element` | Last item of a nonempty list. |
-| `Spatial(Region Entity, Transformation String, Factor? Number, Destination? Entity)` | `SpatialState` | Apply a spatial transformation to an anchor. |
-| `Temporal(Target Entity, Transformation String, Rate? Number)` | `TemporalState` | Apply a local temporal transformation. |
-| `Observe(Property Property)` | `Observed` | Read a live property and pay observation cost. |
+| `Spatial(Region Entity, Transformation String, Factor? Number, Destination? Entity, Precision? Number)` | `SpatialState` | Apply a spatial transformation to an anchor. |
+| `Temporal(Target Entity, Transformation String, Rate? Number, Precision? Number)` | `TemporalState` | Apply a local temporal transformation. |
+| `Observe(Property Property, Precision? Number)` | `Observed` | Read a live property and pay observation cost. |
 | `Create(Source Source, Quantity? Number, Mass? Number, Name? String, Position? Vector, Geometry? Geometry, Radius? Number, Diameter? Number, Temperature? Number, Velocity? Vector, Acceleration? Vector, Speed? Number, Direction? Vector, Density? Number, Pressure? Number, Angle? Number, Precision? Number, Duration? Number, RawMaterials? List:Entity)` | `Entity` | Instantiate a material or blueprint. Supplying compatible permanent stock reconstructs a permanent object. |
-| `Destroy(Target Entity)` | `Void` | Remove an entity from the world. |
+| `Destroy(Target Entity, Precision? Number)` | `Void` | Remove an entity from the world. |
 | `Modify.ReleaseStabilization(Target Entity)` | `Void` | The unbound executor withdraws its stabilization from the target. A fully temporary object disappears. A world or legacy body loses only that executor's temporary addition. |
-| `Modify(Property Property, Value Matched)` | `Matched` | Write a compatible value to a property address. |
-| `Observe.Detect(Name? String, Radius? Number, Identity? String)` | `List:Entity` | Find matching entities within a radius around Self. |
+| `Modify(Property Property, Value Matched, Precision? Number)` | `Matched` | Write a compatible value to a property address. |
+| `Observe.Detect(Name? String, Radius? Number, Identity? String, Precision? Number)` | `List:Entity` | Find matching entities within a radius around Self. |
 | `Observe.Blueprint(Name String)` | `Blueprint` | Retrieve an imported, named physical blueprint. |
-| `Observe.Scan(Target Entity)` | `Blueprint` | Capture copyable physical properties. |
-| `Observe.Identify(Target Entity)` | `String` | Identify an existing entity. |
-| `Modify.ApplyForce(Target Entity, Force Vector, Duration Number)` | `Entity` | Apply an impulse in N·s to a positive mass. Velocity changes by force × seconds / kg. |
-| `Modify.ApplyLoad(Target Entity, Force Number, Mode String, Axis? String, LeverArm? Number, ContactArea? Number)` | `Number` | Apply one supported load cycle in newtons. Returns remaining condition (0–1). The receipt records stress and breaking force. See [structural load tests](language.md#structural-load-tests). |
-| `Modify.Incorporate(Target Entity, Source Entity, Mode String, Mass? Number)` | `Number` | Cross an explicit biological boundary. Temporary kilograms vanish. The result is the mass of compatible permanent material retained by the target. |
+| `Observe.Scan(Target Entity, Precision? Number)` | `Blueprint` | Capture copyable physical properties. |
+| `Observe.Identify(Target Entity, Precision? Number)` | `String` | Identify an existing entity. |
+| `Modify.ApplyForce(Target Entity, Force Vector, Duration Number, Precision? Number)` | `Entity` | Apply an impulse in N·s to a positive mass. Velocity changes by force × seconds / kg. |
+| `Modify.ApplyLoad(Target Entity, Force Number, Mode String, Axis? String, LeverArm? Number, ContactArea? Number, Precision? Number)` | `Number` | Apply one supported load cycle in newtons. Returns remaining condition (0–1). The receipt records stress and breaking force. See [structural load tests](language.md#structural-load-tests). |
+| `Modify.Incorporate(Target Entity, Source Entity, Mode String, Mass? Number, Precision? Number)` | `Number` | Cross an explicit biological boundary. Temporary kilograms vanish. The result is the mass of compatible permanent material retained by the target. |
 | `Observe.Material(Name String)` | `Material` | Look up a known material definition by name. |
-| `Modify.Move(Target Entity, Offset Vector)` | `Entity` | Translate an entity by a world-space offset. |
-| `Modify.Rotate(Target Entity, Angle Number)` | `Entity` | Rotate around the vertical axis in degrees. |
-| `Modify.Transform(Target Entity, Geometry Geometry)` | `Entity` | Replace geometry while preserving identity. |
+| `Modify.Move(Target Entity, Offset Vector, Precision? Number)` | `Entity` | Translate an entity by a world-space offset. |
+| `Modify.Rotate(Target Entity, Angle Number, Precision? Number)` | `Entity` | Rotate around the vertical axis in degrees. |
+| `Modify.Transform(Target Entity, Geometry Geometry, Precision? Number)` | `Entity` | Replace geometry while preserving identity. |
 | `Modify.ReassignExecutor(Target Entity)` | `Entity` | Explicitly hand this activation to another compatible executor. |
 | `Modify.Bind(Target Entity)` | `Entity` | Prevent the target executor from voluntarily withdrawing. |
 | `Modify.Unbind(Target Entity)` | `Entity` | Remove the withdrawal binding. |
-| `Modify.TransferEnergy(Target Entity, Amount Number)` | `Number` | Transfer from Self with storage and rate limits. |
-| `Spatial.Connect(Target Entity, Destination Entity)` | `SpatialState` | Connect two distinct anchors. |
-| `Spatial.Compress(Target Entity, Factor Number)` | `SpatialState` | Compress local travel distances around an anchor. |
-| `Spatial.Expand(Target Entity, Factor Number)` | `SpatialState` | Expand local travel distances around an anchor. |
-| `Spatial.Isolate(Target Entity)` | `SpatialState` | Isolate an anchor from portal travel. |
-| `Temporal.Record(Target Entity)` | `Record` | Record physical state for local restoration. |
-| `Temporal.Reverse(State Record)` | `Entity` | Restore a living reference to its recorded physical state. |
-| `Temporal.Freeze(Target Entity)` | `TemporalState` | Set local time rate to zero. |
-| `Temporal.Accelerate(Target Entity, Rate Number)` | `TemporalState` | Increase local simulated time progression. |
-| `Temporal.Decelerate(Target Entity, Rate Number)` | `TemporalState` | Reduce local simulated time progression. |
+| `Modify.TransferEnergy(Target Entity, Amount Number, Precision? Number)` | `Number` | Transfer from Self with storage and rate limits. |
+| `Spatial.Connect(Target Entity, Destination Entity, Precision? Number)` | `SpatialState` | Connect two distinct anchors. |
+| `Spatial.Compress(Target Entity, Factor Number, Precision? Number)` | `SpatialState` | Compress local travel distances around an anchor. |
+| `Spatial.Expand(Target Entity, Factor Number, Precision? Number)` | `SpatialState` | Expand local travel distances around an anchor. |
+| `Spatial.Isolate(Target Entity, Precision? Number)` | `SpatialState` | Isolate an anchor from portal travel. |
+| `Temporal.Record(Target Entity, Precision? Number)` | `Record` | Record physical state for local restoration. |
+| `Temporal.Reverse(State Record, Precision? Number)` | `Entity` | Restore a living reference to its recorded physical state. |
+| `Temporal.Freeze(Target Entity, Precision? Number)` | `TemporalState` | Set local time rate to zero. |
+| `Temporal.Accelerate(Target Entity, Rate Number, Precision? Number)` | `TemporalState` | Increase local simulated time progression. |
+| `Temporal.Decelerate(Target Entity, Rate Number, Precision? Number)` | `TemporalState` | Reduce local simulated time progression. |
 | `Print(Value Printable)` | `Void` | Print an ordinary value in the console. |
-| `Observe.Search(Name? String, Radius? Number, Identity? String)` | `List:Entity` | Search the world by name and optional distance. |
+| `Observe.Search(Name? String, Radius? Number, Identity? String, Precision? Number)` | `List:Entity` | Search the world by name and optional distance. |
 | `Sphere(Radius Number)` | `Geometry` | Construct Sphere geometry in metres. |
 | `Cube(Length Number)` | `Geometry` | Construct Cube geometry in metres. |
 | `Cuboid(Length Number, Width Number, Height Number)` | `Geometry` | Construct Cuboid geometry in metres. |

@@ -1,6 +1,7 @@
 import type { Expr, Program, Stmt } from '../language/ast'
 import type { Machine } from './runtime'
 import { defaultSettings, type Settings } from './costs'
+import { signatures } from '../language/catalog'
 export function classify(
   program: Program,
   preview: Machine | undefined,
@@ -15,9 +16,9 @@ export function classify(
   function visit(e: Expr) {
     if (e.k === 'call') {
       operations.add(e.name)
-      for (const arg of e.args) {
+      for (const [index, arg] of e.args.entries()) {
         if (
-          arg.name === 'Precision' &&
+          (arg.name ?? signatures[e.name]?.params[index]?.name) === 'Precision' &&
           arg.expr.k === 'literal' &&
           typeof arg.expr.value === 'number'
         )
@@ -57,9 +58,15 @@ export function classify(
         : name.includes('.')
           ? 2
           : 1
+  const taskComplexity = preview?.taskMetrics.complexity ?? 0
+  const informationDemand = preview?.taskMetrics.information ?? 0
+  if (preview) {
+    precision = preview.taskMetrics.precision
+    knowledge += Math.log2(1 + informationDemand)
+  }
   const cost = preview?.spent ?? 0
   const difficulty =
-    Math.log2(1 + structure) + Math.log2(1 + scale) + precision + knowledge / 4
+    Math.log2(1 + structure) + Math.log2(1 + taskComplexity) + Math.log2(1 + scale) + precision + knowledge / 4
   const metrics = {
     structuralComplexity: structure * weights.structure,
     precision: precision * weights.precision,
@@ -69,6 +76,6 @@ export function classify(
   }
   const score = Object.values(metrics).reduce((sum, n) => sum + n, cost * weights.cost)
   const tier = score >= tiers.advanced ? 'III' : score >= tiers.intermediate ? 'II' : 'I'
-  return { classes: program.classes, ...metrics, estimatedCost: cost, score, tier }
+  return { classes: program.classes, ...metrics, taskComplexity, informationDemand, estimatedCost: cost, score, tier }
 
 }

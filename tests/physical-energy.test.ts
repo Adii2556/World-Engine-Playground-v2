@@ -26,8 +26,8 @@ it('rehearses the same physical quote, debit and logs on an isolated world', () 
   const details = createQuote(run)
   expect(details).toMatchObject({
     componentsJ: { materialization: 15_000 }, physicalJ: 15_000,
-    supplyME: 12, efficiencyLossME: 9, overheadME: 1.6,
-    actual: 13.6, estimated: 13.6, required: 13.6,
+    supplyME: 12, efficiencyLossME: 9, overheadME: 1.55,
+    actual: 13.55, estimated: 13.55, required: 13.55,
     breakdown: { physical: 3, efficiencyLoss: 9, quantity: 0 },
   })
   expect(createQuote(preview)).toEqual({ ...details, elapsedMs: expect.any(Number) })

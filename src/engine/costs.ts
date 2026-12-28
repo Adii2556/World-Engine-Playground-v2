@@ -11,9 +11,11 @@ export type Policy = {
   resistance: number
   maintenance: number
   momentumJPerNs?: number
+  information?: number
   mode: 'additive' | 'scaled'
 }
 const defaultMomentumJPerNs = 1
+const defaultInformationME = 0.006
 export const basePolicy: Policy = {
   operation: {
     Observe: 0.12,
@@ -31,6 +33,7 @@ export const basePolicy: Policy = {
   resistance: 0.02,
   maintenance: 0.015,
   momentumJPerNs: defaultMomentumJPerNs,
+  information: defaultInformationME,
   mode: 'additive',
 }
 export const defaultSettings = {
@@ -95,12 +98,19 @@ export function quote(name: string, action: Action, a: Args, policy: Policy, eff
   const factor = policy.mode === 'scaled' ? op : 1
   // ApplyForce integrates the duration into one instantaneous impulse.
   const duration = name === 'Modify.ApplyForce' ? 0 : (a.Duration ?? 0)
+  const taskComplexity = op === undefined ? 0 : finite(action.complexity ?? 1, 'Task complexity', 0)
+  const requestedPrecision = finite(a.Precision ?? 0, 'Precision', 0)
+  const precisionChannels = finite(action.precisionChannels ?? 1, 'Precision channels', 0)
+  const precisionUnits = op === undefined ? 0 : finite(requestedPrecision * precisionChannels, 'Precision effort', 0)
+  const informationUnits = finite(Object.values(action.information ?? {}).reduce(
+    (sum, units) => sum + finite(units, 'Information units', 0), 0), 'Total information units', 0)
   const overhead: Record<string, number> = op === undefined ? {} : {
     operation: op,
     magnitude: pricedPhysically ? 0 : (action.magnitude ?? 0) * policy.magnitude * factor,
     quantity: pricedPhysically ? 0 : (action.quantity ?? 0) * policy.quantity * factor,
-    complexity: (action.complexity ?? 1) * policy.complexity * factor,
-    precision: (a.Precision ?? 0) * policy.precision * factor,
+    complexity: taskComplexity * policy.complexity * factor,
+    precision: precisionUnits * policy.precision * factor,
+    ...(action.information && { information: informationUnits * finite(policy.information ?? defaultInformationME, 'Information coefficient', 0) * factor }),
     duration: duration * policy.duration * factor,
     resistance: (action.resistance ?? 0) * policy.resistance * factor,
     maintenance: duration * policy.maintenance * factor,
@@ -109,6 +119,8 @@ export function quote(name: string, action: Action, a: Args, policy: Policy, eff
   const total = finite(overheadME + supplyME, 'Estimated cost', 0)
   const breakdown = pricedPhysically ? { ...overhead, physical: physicalME, efficiencyLoss: efficiencyLossME } : overhead
   return { total, breakdown, overheadME, componentsJ, physicalJ, supplyME, efficiencyLossME, efficiency,
+    taskComplexity, requestedPrecision, precisionChannels: op === undefined ? 0 : precisionChannels, precisionUnits, informationUnits,
+    ...(action.information && { information: action.information }),
     heatRemovedJ: action.heatRemovedJ ?? 0, impulseNs: motion?.impulseNs ?? 0, kineticRemovedJ: motion?.kineticRemovedJ ?? 0 }
 }
 export function validateSettings(s: Settings): Settings {
@@ -122,6 +134,7 @@ export function validateSettings(s: Settings): Settings {
   for (const k of Object.keys(basePolicy.operation))
     finite(s.cost.operation[k], k, 0)
   if (s.cost.momentumJPerNs === undefined) s.cost.momentumJPerNs = defaultMomentumJPerNs
+  if (s.cost.information === undefined) s.cost.information = defaultInformationME
   finite(s.cost.momentumJPerNs, 'Momentum control (J per N·s)', Number.MIN_VALUE)
   for (const [k, v] of Object.entries(basePolicy))
     if (typeof v === 'number') finite(s.cost[k as keyof Policy] as number, k, 0)

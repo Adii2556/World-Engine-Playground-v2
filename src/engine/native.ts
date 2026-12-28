@@ -27,6 +27,8 @@ import { prepareSupplyLoss } from '../world/stabilization'
 import { prepareStructuralDamage, structuralLoad } from '../world/structure'
 import { reinforcementFactor } from '../world/reinforcement'
 import { prepareIncorporation, checkLivingGrowth, biologicalProfile, type Incorporation } from '../world/biology'
+import { accessUnits, blueprintInformation, identifyInformation, propertyInformation, rangeUnits, type InformationWork } from './information'
+import { bodyTask, controlTask, creationTask, propertyTask, vectorChannels } from './task'
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
@@ -34,6 +36,9 @@ export type Action = {
   quantity?: number
   resistance?: number
   complexity?: number
+  precisionChannels?: number
+  information?: InformationWork
+  discoveryRequired?: boolean
   workJ?: PhysicalWork
   heatRemovedJ?: number
   reconstructionInputs?: ReconstructionInput[]
@@ -59,6 +64,23 @@ export function prepare(
   ctx: Context,
   extension?: Extension,
 ): Action {
+  const action = prepareAction(name, a, ctx, extension)
+  if (!['Create', 'Modify', 'Destroy', 'Spatial', 'Temporal'].includes(name.split('.')[0])) return action
+  // Simultaneous supply commitments consume a small amount of coordination.
+  let obligations = 0
+  for (const e of Object.values(ctx.world.entities)) {
+    if ((e.provenance?.origin === 'temporary' && e.provenance.supplier === ctx.self.Identity) ||
+        e.provenance?.additions?.some(share => share.supplier === ctx.self.Identity)) obligations++
+    if (e.reinforcement?.supplier === ctx.self.Identity) obligations++
+  }
+  return { ...action, complexity: (action.complexity ?? 1) + 0.25 * Math.log2(1 + obligations) }
+}
+function prepareAction(
+  name: string,
+  a: Args,
+  ctx: Context,
+  extension?: Extension,
+): Action {
   const { world: w, self } = ctx
   const get = (v: any) => entity(w, v.id)
   const done = (value: any): Action => ({ apply: () => value })
@@ -72,35 +94,49 @@ export function prepare(
     measure(geometry)
     return done(geometry)
   }
-  if (name === 'Observe') return done(resolve(w, a.Property))
+  if (name === 'Observe') {
+    const value = resolve(w, a.Property)
+    const target = get(a.Property)
+    return { ...done(value), ...propertyInformation(self, target, a.Property.field, value),
+      discoveryRequired: a.Property.field === 'Material' && !knowsMaterial(w, target.Material) }
+  }
   if (name === 'Observe.Detect' || name === 'Observe.Search') {
     if (a.Radius !== undefined) finite(a.Radius, 'Radius', 0)
-    return done(
-      Object.values(w.entities)
-        .filter(
-          (e) =>
-            (a.Name === undefined || e.Name === a.Name) &&
-            (a.Identity === undefined || e.Identity === a.Identity) &&
-            distance(self.Position, e.Position) <= (a.Radius ?? Infinity),
-        )
-        .map((e) => ref(e.Identity)),
-    )
+    const matches = []
+    let candidates = 0, extent = 0
+    for (const e of Object.values(w.entities)) {
+      const separation = distance(self.Position, e.Position)
+      if (separation > (a.Radius ?? Infinity)) continue
+      candidates++
+      extent = Math.max(extent, separation)
+      if ((a.Name === undefined || e.Name === a.Name) && (a.Identity === undefined || e.Identity === a.Identity))
+        matches.push(ref(e.Identity))
+    }
+    const filters = Number(a.Name !== undefined) + Number(a.Identity !== undefined)
+    return { ...done(matches), information: { scope: rangeUnits(a.Radius ?? extent) + Number(a.Radius === undefined),
+      candidates: candidates * 0.5, filtering: candidates * filters * 0.25, results: matches.length },
+      precisionChannels: Math.max(1, candidates) }
   }
   if (name === 'Observe.Blueprint') {
     if (!Object.hasOwn(w.blueprints ?? {}, a.Name))
       throw Error('Unknown imported blueprint ' + a.Name + '.')
-    return done({
+    const blueprint = structuredClone(w.blueprints![a.Name])
+    return { ...done({
       tag: 'blueprint',
-      data: structuredClone(w.blueprints![a.Name]),
-    })
+      data: blueprint,
+    }), ...blueprintInformation(blueprint) }
   }
   if (name === 'Observe.Scan' || name === 'Observe.Identify') {
     const e = get(a.Target)
+    const known = knowsMaterial(w, e.Material)
     const value = name === 'Observe.Scan'
       ? { tag: 'blueprint', data: physical(e) }
       : e.Name + ' · ' + e.Material + ' · ' + e.Identity
     return {
       target: e.Identity,
+      ...(name === 'Observe.Scan' ? blueprintInformation(e, accessUnits(self, e)) :
+        identifyInformation(self, e, known && Object.hasOwn(ctx.materials, e.Material) ? ctx.materials[e.Material] : undefined)),
+      discoveryRequired: !known,
       apply: () => {
         if (!knowsMaterial(w, e.Material)) (w.discoveries ??= []).push(e.Material)
         return value
@@ -110,7 +146,7 @@ export function prepare(
   if (name === 'Observe.Material') {
     if (!knowsMaterial(w, a.Name)) throw Error('Undiscovered material ' + a.Name + '. Identify or scan a sample.')
     if (!Object.hasOwn(ctx.materials, a.Name)) throw Error('No configured definition for ' + a.Name + '.')
-    return done({ tag: 'material', name: a.Name })
+    return { ...done({ tag: 'material', name: a.Name }), information: { depth: 1 }, precisionChannels: 0 }
   }
   if (name === 'Modify.ApplyLoad') {
     const e = get(a.Target)
@@ -119,6 +155,8 @@ export function prepare(
     const damage = prepareStructuralDamage(w, e, load.conditionAfter)
     return {
       target: e.Identity, structuralLoad: load,
+      ...controlTask(a.Mode === 'Bending' ? 3 : 2),
+      resistance: e.Resistance,
       apply: () => {
         damage()
         return load.conditionAfter
@@ -134,6 +172,7 @@ export function prepare(
     const velocity = point(e.Velocity, impulse, (v, j) => finite(v + j / e.Mass, 'Velocity'))
     return {
       quantity: e.Mass,
+      ...controlTask(vectorChannels(e.Velocity, velocity)),
       motion: motionChange(e, { Mass: e.Mass, Velocity: velocity }),
       magnitude: finite(Math.hypot(...impulse), 'Impulse'),
       resistance: e.Resistance,
@@ -154,8 +193,8 @@ export function prepare(
     if (bp && Object.hasOwn(ctx.materials, mat) && def.kind === 'matter' && bp.kind !== 'matter')
       throw Error('Blueprint category conflicts with the ordinary matter definition for ' + mat + '.')
     const temp = a.Temperature ?? bp?.Temperature ?? def.Temperature
-    const pos =
-      a.Position?.v ?? point(self.Position, [1, 1, 0], (x, y) => finite(x + y, 'Position'))
+    const defaultPosition = point(self.Position, [1, 1, 0], (x, y) => finite(x + y, 'Position'))
+    const pos = a.Position?.v ?? defaultPosition
     if (
       (a.Diameter !== undefined && a.Radius !== undefined) ||
       (a.Geometry && (a.Radius !== undefined || a.Diameter !== undefined))
@@ -205,13 +244,16 @@ export function prepare(
       Pressure: a.Pressure ?? proposed.Pressure,
       Angle: a.Angle ?? proposed.Angle,
     })
-    const complexity = Object.keys(a).length
-    if (a.RawMaterials !== undefined) return { ...prepareReconstruction(proposed, a.RawMaterials, ctx), complexity }
+    if (a.RawMaterials !== undefined) {
+      const action = prepareReconstruction(proposed, a.RawMaterials, ctx)
+      return { ...action, ...creationTask(proposed, defaultPosition, def.Temperature, def.Density,
+        action.reconstructionInputs?.length ?? 0) }
+    }
     if (proposed.kind === 'matter' || proposed.kind === 'projection') proposed.provenance = { origin: 'temporary', supplier: self.Identity }
     return {
       quantity: proposed.Mass,
       ...physicalChange(undefined, proposed, ctx.materials, bp?.Temperature ?? def.Temperature),
-      complexity,
+      ...creationTask(proposed, defaultPosition, def.Temperature, def.Density),
       apply: () => ref(insertEntity(w, proposed).Identity),
     }
   }
@@ -226,6 +268,8 @@ export function prepare(
     return {
       quantity: e.Mass,
       target: e.Identity,
+      ...controlTask(1),
+      resistance: e.Resistance,
       apply: () => {
         removeEntity(w, e.Identity)
         return null
@@ -244,11 +288,12 @@ export function prepare(
     const provenance = resizeProvenance(e, body.Mass, self.Identity)
     return {
       target: e.Identity,
+      ...bodyTask(e, body),
       quantity: e.kind === 'matter' || e.kind === 'projection' ? Math.max(0, body.Mass - e.Mass) : e.Mass,
       ...physicalChange(e, { ...e, ...body }, ctx.materials),
       magnitude: key === 'Geometry' ? 1 : key === 'Density'
         ? Math.abs(body.Density - e.Density) : Math.abs(body.Mass - e.Mass),
-      resistance: transform ? undefined : e.Resistance,
+      resistance: e.Resistance,
       apply: () => {
         Object.assign(e, body, { provenance })
         return transform ? ref(e.Identity) : a.Value
@@ -281,6 +326,7 @@ export function prepare(
       )
     return {
       target: e.Identity,
+      ...propertyTask(e, key, v),
       ...thermal,
       motion,
       quantity: e.Mass,
@@ -319,7 +365,10 @@ export function prepare(
     return {
       target: e.Identity,
       quantity: e.Mass,
-      magnitude: a.Offset ? Math.hypot(...a.Offset.v) : 1,
+      ...('Position' in update ? controlTask(vectorChannels(e.Position, update.Position!)) :
+        'Angle' in update ? controlTask(1) : controlTask(0)),
+      magnitude: a.Offset ? distance(e.Position, update.Position!) : 'Angle' in update ? Math.abs(update.Angle! - e.Angle) : 1,
+      resistance: e.Resistance,
       apply: () => {
         Object.assign(e, update)
         return ref(e.Identity)

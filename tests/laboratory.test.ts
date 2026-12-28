@@ -27,7 +27,8 @@ it('commits discovery only after payment and uses configured material defaults',
   const run = (s: string) => new Machine(compile(s), w).run()
   expect(run('Observe.Material("Slate")').reason).toContain('Undiscovered')
   const pool = w.entities[w.executor].Energy!
-  pool.Current = pool.VitalReserve + 0.18
+  const detect = new Machine(compile('Observe.Detect(Name="chip")'), structuredClone(w)).run()
+  pool.Current = pool.VitalReserve + detect.spent + 0.01
   expect(run('Observe.Scan(Observe.Detect(Name="chip").First)').result.Status).toBe('Partial')
   expect(w.discoveries).toBeUndefined()
   pool.Current = pool.Maximum

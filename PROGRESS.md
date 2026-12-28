@@ -1,6 +1,6 @@
 # World Engine Playground V2
 
-Branch `overhaul/physical-energy`. Latest verified milestone: M12. Previous checkpoint: M11 (`5a69d75`). 265 unit tests (12 biological boundary tests), 23 browser tests and production build passed on the isolated staged checkpoint.
+Branch `overhaul/physical-energy`. Latest verified milestone: M13. Previous checkpoint: M12 (`4c55140`). 276 unit tests (11 pricing tests), 24 browser tests and production build passed on the isolated staged checkpoint.
 
 ## Completed milestones
 
@@ -17,11 +17,11 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M12. Previous chec
 - M10: Swept contacts, inelastic normal impulses, impact stress, and persisted contact pairs.
 - M11: Mastery-gated structural control, diminishing returns, independent ongoing supply and release.
 - M12: Explicit biological boundaries, temporary matter consumption, verified permanent intake and dependent projections.
+- M13: Information-based observation, semantic control complexity, resolution-channel precision and safe pricing previews.
 
 ## Pending milestones
 
-- M13 (next): Observation, complexity and precision pricing.
-- M14: Spatial and temporal pricing and obligations.
+- M14 (next): Spatial and temporal pricing and obligations.
 - M15: Interface, guides and migration.
 - M16: Regression, balancing and benchmarks.
 
@@ -37,12 +37,15 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M12. Previous chec
 - Developer-only balance: `discipline.mastery >= 0.85`, `control >= 0.8`, stability >= 0.8 and effective output >= 5 ME/s. The factor is capped at 3 and equals `1 + 0.75 × mastery × control × stability × ln(1 + additional / max(minimum, 0.01))`; additional power is capped at 20 ME/s. Optional `advancedControl` settings override these values. The new veteran scenario has a qualified profile; older saves without a profile retain ordinary eligibility.
 - `Modify.Incorporate` is an explicit boundary crossing. Temporary kilograms vanish first; verified compatible permanent liquid Water may be retained at an assembly and conditioning cost. Direct or temporal increases of living mass are rejected. Condition healing remains supported.
 - Living entities retain world or unverified legacy provenance. Nonmatter physical blueprint copies become temporary projections with paid creation, supplier upkeep, and abstract condition-based impact failure. They carry no energy store or biological authority.
+- Information costs use normalized access, depth, search extent, candidate, filtering and returned-result units (default 0.006 ME/unit). Material identification uses visible structural/category proxies rather than hidden registry values. Rehearsals quote and stop at undiscovered material observations until live discovery; the estimate display omits rehearsal results.
+- Task complexity uses resolved geometry and independent physical control channels, plus logarithmic coordination for existing supplier obligations. Precision is requested extra resolution levels multiplied by applicable channels and the existing precision coefficient. Information and precision are charged once, separately from physical joules and efficiency.
 
 ## Known issues and limits
 
 - Collision proxies are world-aligned boxes for solid classical matter, living bodies and projections at constant velocity. Curved shapes use bounding boxes, round sections use representative axial strength, and nonclassical time/space, sustained acceleration, liquids, friction and rotation are outside the current contact approximation. Portal travel keeps its existing endpoint teleport behavior. Stationary initial overlaps are permitted. Simultaneous event processing is bounded.
 - Biological boundaries are explicit events: overlap or external impact is not intake. No anatomy, metabolism, tissue regeneration, clone intelligence or fluid contact simulation. Old living records without provenance are unverified legacy bodies; direct sandbox edits remain trusted laboratory controls.
 - Structural coefficients, fatigue and advanced control thresholds are provisional simulation approximations. No fragment generation or mastery progression system yet.
+- Precision prices additional numeric resolution effort; the deterministic simulation still returns exact supported values. Information units are experimental gameplay pricing proxies.
 - Unrelated editor, storage, launcher and Vite changes exist in the working tree. Keep them outside milestone commits.
 
 ## Working method

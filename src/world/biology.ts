@@ -1,5 +1,6 @@
 import type { Action, Context } from '../engine/native'
 import { physicalChange } from '../engine/physical'
+import { controlTask } from '../engine/task'
 import { resolveBody } from './geometry'
 import { DEFAULT_RECONSTRUCTION_J_PER_KG, type Material } from './materials'
 import { removeEntity, type Entity } from './model'
@@ -64,7 +65,7 @@ export function prepareIncorporation(target: Entity, source: Entity, mode: strin
     'Biological assembly work (J)', 0)
   const incorporation = { target: target.Identity, source: source.Identity, mode, crossedKg, vanishedKg, retainedKg }
   return {
-    target: target.Identity, quantity: crossedKg, incorporation,
+    target: target.Identity, quantity: crossedKg, incorporation, ...controlTask(1 + Number(retainedKg > 0)),
     ...physical, workJ: { ...physical.workJ, reconstruction: structural },
     apply: () => {
       if (leftover) Object.assign(source, leftover, { provenance: leftoverProvenance })

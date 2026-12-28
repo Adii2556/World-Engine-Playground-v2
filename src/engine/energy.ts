@@ -137,6 +137,11 @@ export function prepareCharge(
     received: finite(ledger.received + received, 'Accumulated delivery', 0),
     loss: finite(ledger.loss + (send - received), 'Accumulated transfer loss', 0),
   }
+  const taskMetrics = {
+    complexity: finite(vm.taskMetrics.complexity + quoted.taskComplexity, 'Accumulated task complexity', 0),
+    information: finite(vm.taskMetrics.information + quoted.informationUnits, 'Accumulated information', 0),
+    precision: Math.max(vm.taskMetrics.precision, quoted.precisionUnits),
+  }
   return {
     details,
     commit() {
@@ -144,6 +149,7 @@ export function prepareCharge(
       vm.spent = spent
       vm.maxScale = Math.max(vm.maxScale, details.quantity, details.magnitude)
       Object.assign(ledger, consumption)
+      Object.assign(vm.taskMetrics, taskMetrics)
       if (required) {
         const meters = w.meters ??= {}
         if (w.entities[e.Identity]) meters[e.Identity] = updatedSource
