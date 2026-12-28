@@ -65,6 +65,24 @@ let library: Spell[] = saved?.library ?? [],
   sandbox = false,
   inspectorView = 'Properties'
 const tab = () => tabs.find((t) => t.id === active)!
+// Snapshots of the existing workspace save, since library entries can also hold
+// session-only drafts (for example, after closing an edited tab).
+function savedSpellSnapshot(savedTabs: Tab[], savedLibrary: Spell[]) {
+  const entries = new Map(savedLibrary.map(s => [s.id, { ...s }]))
+  for (const t of savedTabs) {
+    const metadata = entries.get(t.id) ?? spells.find(s => s.id === t.id)
+    entries.set(t.id, { group: 'My spells', ...metadata, id: t.id, name: t.name, source: t.source })
+  }
+  return entries
+}
+let savedSpells = savedSpellSnapshot(saved?.tabs ?? [], saved?.library ?? [])
+function spellCollection(entries = library, savedFirst = false) {
+  const examples = spells.filter(s => !entries.some(t => t.id === s.id))
+  return savedFirst ? [...entries, ...examples] : [...examples, ...entries]
+}
+function spellChanged(t: Tab, original = savedSpells.get(t.id) ?? spells.find(s => s.id === t.id)) {
+  return !original || t.name !== original.name || t.source !== original.source
+}
 const events: Entry[] = []
 function message(kind: string, text: string, details?: Record<string, any>) {
   events.push({ kind, text, line: 0, time: world.time, details })
@@ -80,7 +98,7 @@ el('app').innerHTML =
  <div class="shell"><aside id="sidebar"><div class="side-heading"><span>${ic('Boxes', 18)} Explorer</span>${b('collapse', 'PanelLeftClose', 'Collapse explorer', '', true)}</div><div class="side-scroll"><div class="section-label">SPELL LIBRARY ${b('new', 'Plus', 'New spell', '', true)}</div><label class="filter">${ic('Search', 14)}<input id="filter" placeholder="Filter spells…" aria-label="Filter spells"></label><button class="mobile-library" data-act="spell-library">${ic('Folder', 13)} Spell library</button><div id="library"></div><div class="section-label scenarios-label">SCENARIOS ${b('scenarios', 'SlidersHorizontal', 'Manage scenarios', '', true)}</div><div id="scenario-list"></div></div><button class="side-doc" data-act="reference">${ic('BookOpen')} Language reference ${ic('ArrowUpRight', 13)}</button></aside>
  <main><div class="workspace-heading"><div><div class="breadcrumb">${ic('FlaskConical', 13)} Laboratory <span>/</span> Workspace</div><button class="world-name" data-act="scenarios"><h1 id="world-name"></h1>${ic('ChevronDown', 17)}</button></div><span id="runtime-state" class="state-pill"></span></div>
  <section class="toolbar" aria-label="Execution controls">${b('expand', 'PanelLeftOpen', 'Show explorer', 'reopen', true)}${b('compile', 'Braces', 'Compile', 'compile')}${b('run', 'Play', 'Run', 'run')}<span class="divider"></span>${b('pause', 'Pause', 'Pause')}${b('step', 'StepForward', 'Step')}${b('stop', 'Square', 'Stop')}<span class="divider"></span>${b('reset', 'RotateCcw', 'Reset')}<div class="push"></div>${b('processes', 'Activity', 'Spell processes', '', true)}${b('estimate', 'ScanLine', 'Estimate spell cost', '', true)}<label class="speed">${ic('Activity', 14)} <select id="speed" aria-label="Simulation speed"><option value=".25">0.25×</option><option value="1" selected>1× speed</option><option value="2">2× speed</option><option value="5">5× speed</option></select></label>${b('save', 'Save', 'Save', 'save')}</section>
- <div class="work-grid"><section class="panel editor-panel"><div class="panel-heading"><span>${ic('Code2')} Spell editor</span><div>${b('find', 'Search', 'Find and replace', '', true)}${b('editor-options', 'MoreHorizontal', 'Editor options', '', true)}</div></div><div class="tabs" id="tabs"></div><div id="editor"></div><div class="panel-foot"><span class="lang-dot"></span> WE Script <span class="push"></span><span id="line-count"></span></div></section>
+ <div class="work-grid"><section class="panel editor-panel"><div class="panel-heading"><span>${ic('Code2')} Spell editor</span><div>${b('load-spell', 'Folder', 'Load Spell', 'load-spell')}${b('find', 'Search', 'Find and replace', '', true)}${b('editor-options', 'MoreHorizontal', 'Editor options', '', true)}</div></div><div class="tabs" id="tabs"></div><div id="editor"></div><div class="panel-foot"><span class="lang-dot"></span> WE Script <span class="push"></span><span id="line-count"></span></div></section>
  <section class="panel viewport-panel" id="view-panel"><div class="panel-heading"><span>${ic('Orbit')} World viewport</span><div><span class="proj">Isometric</span>${b('fullscreen', 'Maximize2', 'Expand viewport', '', true)}</div></div><div class="canvas-wrap"><canvas id="canvas" aria-label="Interactive isometric world"></canvas><div class="view-badge"><em></em> WORLD SPACE</div><div class="view-clock" id="view-clock"></div><div class="view-tools">${b('zoom-in', 'Plus', 'Zoom in', '', true)}${b('zoom-out', 'Minus', 'Zoom out', '', true)}${b('fit', 'Focus', 'Fit world', '', true)}${b('grid', 'Grid2X2', 'Toggle grid', '', true)}${b('trails', 'Activity', 'Toggle movement trails', '', true)}${b('temperature', 'Activity', 'Temperature labels', '', true)}</div></div><div class="panel-foot"><span>${ic('Boxes', 12)} <b id="entity-count"></b> entities</span><span class="push"></span><button data-act="step-time" title="Advance clock by 0.1 seconds" aria-label="Step clock">${ic('StepForward', 11)}</button><button data-act="time" id="time-toggle"></button></div></section>
  <aside class="panel inspector"><div class="panel-heading"><span>${ic('SlidersHorizontal')} Inspector</span>${b('sandbox', 'Settings2', 'Sandbox property editing', '', true)}</div><div id="inspector"></div></aside>
  <section class="panel console-panel"><div class="console-head"><div id="debug-tabs"></div>${b('clear', 'Trash2', 'Clear console', '', true)}</div><div id="logs"></div><div id="console-foot"></div></section>
@@ -113,10 +131,7 @@ const viewport = new Viewport(
   },
 )
 function renderLibrary() {
-  const collection = [
-    ...spells.filter((s) => !library.some((t) => t.id === s.id)),
-    ...library,
-  ]
+  const collection = spellCollection()
   const groups = [...new Set(collection.map((s) => s.group))]
   el('library').innerHTML =
     groups
@@ -212,16 +227,23 @@ function activate(id: string) {
   lastPreview = undefined
   renderAll()
 }
-function openSpell(id: string) {
-  const s = [...library, ...spells].find((s) => s.id === id)
+function openSpell(id: string, savedVersion?: Spell) {
+  const s = savedVersion ?? [...library, ...spells].find((s) => s.id === id)
   if (!s) return
-  if (s.scenario !== undefined) {
+  if (!savedVersion && s.scenario !== undefined) {
     world = scenario(s.scenario)
     if (s.executor) world.executor = s.executor
     resetTo(world)
   }
-  if (!tabs.some((t) => t.id === id))
+  const existing = tabs.find(t => t.id === id)
+  if (!existing)
     tabs.push({ id, name: s.name, source: s.source })
+  else if (savedVersion) Object.assign(existing, { name: s.name, source: s.source })
+  if (savedVersion) {
+    const index = library.findIndex(t => t.id === id)
+    if (index >= 0) library[index] = { ...s }
+    else if (!spells.some(t => t.id === id)) library.push({ ...s })
+  }
   activate(id)
 }
 function renderStatus() {
@@ -793,7 +815,7 @@ function reference() {
 function save() {
   for (const t of tabs) {
     const existing = library.find((s) => s.id === t.id)
-    if (existing) Object.assign(existing, t)
+    if (existing) Object.assign(existing, { name: t.name, source: t.source })
     else if (!spells.some((s) => s.id === t.id && s.source === t.source))
       library.push({ ...t, group: 'My spells' })
   }
@@ -807,6 +829,7 @@ function save() {
     scenarios: scenarioBank,
     font,
   })
+  savedSpells = savedSpellSnapshot(tabs, library)
   lastSave = 'Saved locally'
   message('system', 'Workspace saved on this device.')
   renderAll()
@@ -823,31 +846,58 @@ function chooseScenario() {
     },
   })
 }
-function spellLibrary() {
-  const collection = [
-    ...spells.filter((s) => !library.some((t) => t.id === s.id)),
-    ...library,
-  ]
+function spellPreview(source: string) {
+  const text = source.trim()
+  const preview = text.split(/\r?\n/).slice(0, 3).join('\n').slice(0, 180)
+  return preview ? preview + (preview.length < text.length ? '\n…' : '') : 'Empty spell'
+}
+function spellLibrary(loadSaved = false) {
+  const collection = loadSaved ? spellCollection([...savedSpells.values()], true) : spellCollection()
   dialog(
-    'Spell library',
-    '<div class="scenario-grid">' +
-      collection
-        .map(
-          (s) =>
-            '<button data-spell="' +
-            esc(s.id) +
-            '">' +
-            ic('FileCode2') +
-            '<span>' +
-            esc(s.name) +
-            '<small>' +
-            esc(s.group) +
-            '</small></span></button>',
-        )
-        .join('') +
-      '</div>',
+    loadSaved ? 'Load Spell' : 'Spell library',
+    (loadSaved ? '<p>Choose a saved spell or built-in example to load into the editor.</p>' : '') +
+      '<label>Search spells<input id="spell-search" type="search" placeholder="Search names or code…" autofocus></label>' +
+      '<div id="spell-load-warning" class="spell-load-warning" hidden></div>' +
+      '<div id="spell-results" class="scenario-grid spell-results"></div>',
     true,
   )
+  const search = el<HTMLInputElement>('spell-search'), results = el('spell-results'), warning = el('spell-load-warning')
+  function render() {
+    warning.hidden = true
+    const query = search.value.trim().toLowerCase()
+    const matches = collection.filter(s => [s.name, s.id, s.group, s.source].some(value => value?.toLowerCase().includes(query)))
+    results.innerHTML = matches.map(s =>
+      '<button type="button" data-library-spell="' + esc(s.id) + '" aria-label="' + esc(s.name + ' ' + (s.group ?? 'My spells')) + '">' +
+      ic('FileCode2') + '<span class="spell-result-body"><strong>' + esc(s.name) + '</strong><small>' +
+      esc(s.group ?? 'My spells') + (loadSaved && savedSpells.has(s.id) ? ' · Saved' : '') + '</small><code>' +
+      esc(spellPreview(s.source)) + '</code></span></button>').join('') || '<p class="muted">No matching spells.</p>'
+  }
+  function load(entry: Spell) {
+    openSpell(entry.id, loadSaved ? entry : undefined)
+    el<HTMLDialogElement>('dialog').close()
+    editor.view.focus()
+  }
+  results.onclick = event => {
+    const id = (event.target as Element).closest<HTMLButtonElement>('[data-library-spell]')?.dataset.librarySpell
+    const entry = collection.find(s => s.id === id)
+    if (!entry) return
+    const draft = tabs.find(t => t.id === id) ?? library.find(s => s.id === id)
+    const discarded = loadSaved && draft && spellChanged(draft, entry)
+    const currentDirty = active !== id && spellChanged(tab())
+    if (!discarded && !currentDirty) { load(entry); return }
+    warning.hidden = false
+    warning.innerHTML = '<p role="alert"><strong>Unsaved changes.</strong> ' +
+      (currentDirty ? esc(tab().name) + ' will stay open with its unsaved edits. ' : '') +
+      (discarded ? 'Loading ' + esc(entry.name) + ' will replace its unsaved draft.' : '') + '</p>' +
+      '<div class="modal-actions"><button type="button" id="cancel-spell-load">Cancel</button>' +
+      '<button type="button" id="confirm-spell-load" class="primary">Load spell</button></div>'
+    el('cancel-spell-load').onclick = () => { warning.hidden = true; search.focus() }
+    el('confirm-spell-load').onclick = () => load(entry)
+    el('cancel-spell-load').focus()
+  }
+  search.oninput = render
+  render()
+  search.focus()
 }
 function settingsDialog() {
   settingsPanel(settings, (s) => {
@@ -1058,6 +1108,9 @@ async function action(a: string) {
       break
     case 'spell-library':
       spellLibrary()
+      break
+    case 'load-spell':
+      spellLibrary(true)
       break
     case 'compile':
       compileCurrent()
