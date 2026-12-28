@@ -1,6 +1,6 @@
 # World Engine Playground V2
 
-Branch `overhaul/physical-energy`. Latest verified milestone: M14. Previous checkpoint: M13 (`f04f312`). 287 unit tests (11 spacetime energy tests), 25 browser tests and production build passed on the isolated staged checkpoint. The targeted mechanics regression passed 163 tests.
+Branch `overhaul/physical-energy`. Latest verified milestone: M15. Previous milestone: M14 (`6a3b67b`). The implementation checkpoint `9a55127` passed 299 unit tests (5 interface and migration tests), 28 browser tests and the production build. The targeted regression passed 103 unit tests and 11 browser tests.
 
 ## Completed milestones
 
@@ -19,11 +19,11 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M14. Previous chec
 - M12: Explicit biological boundaries, temporary matter consumption, verified permanent intake and dependent projections.
 - M13: Information-based observation, semantic control complexity, resolution-channel precision and safe pricing previews.
 - M14: Configurable spatial and temporal work, world-clock supplier obligations, conservation safeguards and paid restoration.
+- M15: Component-level energy reporting, condition and supplier inspection, labeled physical pricing settings, updated guides and validated v2 save migration.
 
 ## Pending milestones
 
-- M15 (next): Interface, guides and migration.
-- M16: Regression, balancing and benchmarks.
+- M16 (next): Regression, balancing and benchmarks.
 
 ## Architectural decisions
 
@@ -42,6 +42,9 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M14. Previous chec
 - Spatial setup work defaults to 250 J/m of portal span at casting (1 m minimum), 500 J per doubling of compression or expansion factor, and 500 J per isolated anchor. Temporal setup work defaults to 1,000 J per unit of deviation from normal time rate. Reverse adds 250 J/s of record age and 250 J/m of restored displacement to the applicable physical restoration work. All coefficients are configurable under `cost` and use the normal executor-efficiency conversion.
 - Persistent effects request delivered watts equal to setup joules times `cost.spacetimeUpkeepPerSecond` (default 0.1/s). The clock shares the existing balance and output budget across minimum stabilization, spacetime and optional reinforcement, in that priority order. Local effects use entity identity and scale/isolation/time order; portals use saved link order. `spacetimePaid` tracks the actual supplier's ongoing ME expenditure. A shortage releases only the affected transformation at the last funded instant, retaining already delivered physical changes.
 - Executor handoff preserves existing obligations. A paid recast replaces one assignment, and a normal scale or time rate clears its assignment. Portal removal follows anchor removal. Scans and temporal records exclude supply assignments and energy state. Recovery and capacity growth use condition and `min(1, TimeRate)` on the world clock, so acceleration grants no extra energy and freezing cannot suspend obligations. Older settings inherit defaults; existing scenario-authored or legacy effects without suppliers remain laboratory state.
+- The Energy monitor displays accumulated physical components in joules and casting fee components in ME for live casts and completed rehearsal prefixes. These totals survive detailed log eviction. The Upkeep tab derives supplier requests from the current matter and effect assignments, including delivered watts and ME/s at current efficiency. Paid upkeep ledgers remain separate. Condition, effective output and the three upkeep categories are visible in the inspector.
+- Laboratory settings exposes labeled casting, spacetime, material energy and structural condition coefficients alongside the full editable JSON. Existing settings, including explicit valid zeroes and optional fields, are preserved through migration.
+- Workspace loading validates active world, reset baseline and scenario library separately. Missing world rules inherit an independent copy of workspace rules (or current laboratory rules on standalone scenario import). An active world's saved rules drive the editor and simulation. Reset restores the full scenario snapshot, including rules. Old physical blueprints are normalized and nonphysical fields are stripped; no supplier history is invented for legacy matter.
 
 ## Known issues and limits
 
@@ -50,7 +53,7 @@ Branch `overhaul/physical-energy`. Latest verified milestone: M14. Previous chec
 - Structural coefficients, fatigue and advanced control thresholds are provisional simulation approximations. No fragment generation or mastery progression system yet.
 - Precision prices additional numeric resolution effort; the deterministic simulation still returns exact supported values. Information units are experimental gameplay pricing proxies.
 - Portal span and persistent-effect upkeep are calibrated at casting. Moving anchors can change the effective travel span; portals retain sampled endpoint entry and have no per-traversal fee. Separate voluntary release commands for portals and isolation, physically complete spacetime mechanics and balance calibration remain outside this checkpoint.
-- Unrelated editor, storage, launcher and Vite changes exist in the working tree. Keep them outside milestone commits.
+- The existing checkpoint `9a55127` contains the M15 implementation together with previously unrelated editor, storage, launcher and Vite changes. The M15 verification covers that complete checkout.
 
 ## Working method
 
