@@ -57,6 +57,7 @@ export type World = {
   rules?: import('../engine/costs').Settings
   meters?: Record<string, EnergyMeter>
   stabilizationPaid?: Record<string, number>
+  collisionContacts?: [string, string][]
   name: string
   time: number
   clockRemainder?: number
@@ -159,6 +160,10 @@ export function entity(w: World, id: string): Entity {
 }
 export function removeEntity(w: World, id: string) {
   delete w.entities[id]
+  if (w.collisionContacts) {
+    w.collisionContacts = w.collisionContacts.filter(pair => !pair.includes(id))
+    if (!w.collisionContacts.length) delete w.collisionContacts
+  }
   w.links = w.links.filter(link => link.a !== id && link.b !== id)
   if (w.meters) delete w.meters[id]
   if (w.executor === id) w.executor = Object.values(w.entities).find(e => e.Energy)?.Identity ?? ''

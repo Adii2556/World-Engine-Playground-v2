@@ -24,7 +24,7 @@ import { thermalChange } from './thermal'
 import { resizeProvenance, type ReconstructionInput } from '../world/provenance'
 import { prepareReconstruction } from './reconstruction'
 import { prepareSupplyLoss } from '../world/stabilization'
-import { structuralLoad } from '../world/structure'
+import { prepareStructuralDamage, structuralLoad } from '../world/structure'
 export type Args = Record<string, any>
 export type Action = {
   apply: () => any
@@ -112,20 +112,11 @@ export function prepare(
   if (name === 'Modify.ApplyLoad') {
     const e = get(a.Target)
     const load = structuralLoad(e, ctx.materials[e.Material], a.Force, a.Mode, a.Axis, a.LeverArm, a.ContactArea)
-    const source = e.provenance
-    const failed = load.conditionAfter === 0
-    const lostMass = failed ? source?.additions?.reduce((sum, share) => sum + share.massKg, 0) ?? 0 : 0
-    const remainingBody = lostMass && source?.origin !== 'temporary'
-      ? resolveBody(e.kind, e, { Mass: Math.max(0, e.Mass - lostMass) }) : undefined
+    const damage = prepareStructuralDamage(w, e, load.conditionAfter)
     return {
       target: e.Identity, structuralLoad: load,
       apply: () => {
-        e.Condition = load.conditionAfter
-        if (failed && source?.origin === 'temporary') removeEntity(w, e.Identity)
-        else if (remainingBody && source) {
-          const { additions, ...base } = source
-          Object.assign(e, remainingBody, { provenance: base })
-        }
+        damage()
         return load.conditionAfter
       },
     }

@@ -3,10 +3,12 @@ import { prepareRecovery } from '../engine/energy'
 import { addWithRemainder } from './units'
 import { defaultSettings, type Settings } from '../engine/costs'
 import { planStabilization, prepareSupplyLoss, prepareStabilizationLedger, type SupplyLoss } from './stabilization'
+import { firstCollision, pruneContacts, resolveCollision, type Impact } from './collision'
 export function advance(
   w: World,
   dt: number,
   settings: Settings = w.rules ?? defaultSettings,
+  onImpact?: (impact: Impact) => void,
 ) {
   finite(dt, 'Time step', 0)
   const losses: SupplyLoss[] = []
@@ -17,10 +19,15 @@ export function advance(
   if (whole > w.time && Math.abs(end - whole) <= Math.min(1e-12, 8 * Number.EPSILON * end)) end = whole
   if (end <= w.time) throw Error('Time step is below simulation clock precision.')
   const remainder = sum.remainder + (sum.value - end)
+  let impacts = 0
+  pruneContacts(w, settings.materials)
   while (w.time < end) {
     const plan = planStabilization(w, settings)
     const deadline = w.time + plan.duration
-    const next = Math.min(end, deadline)
+    const horizon = Math.min(end, deadline)
+    let hit = horizon > w.time ? firstCollision(w, settings.materials, horizon - w.time) : undefined
+    const next = hit ? Math.min(horizon, w.time + hit.time) : horizon
+    if (hit && hit.time > 0 && next === w.time) throw Error('Collision time is below simulation clock precision.')
     if (next > w.time) {
       const elapsed = next - w.time
       const balances = prepareRecovery(w, elapsed, settings.recoveryPeriod, settings.growthPerCycle, plan.draws)
@@ -29,10 +36,22 @@ export function advance(
       balances()
       ledger()
       w.time = next
+      pruneContacts(w, settings.materials)
     }
-    if (plan.loss && deadline <= end) {
+    if (plan.loss && deadline <= next) {
       prepareSupplyLoss(w, w.entities[plan.loss.target], plan.loss.supplier)()
       losses.push(plan.loss)
+    }
+    // Finish simultaneous contacts in stable pair order, including at the requested end time.
+    for (let simultaneous = 0; hit; simultaneous++) {
+      if (simultaneous >= 512 || impacts >= 10_000) throw Error('Collision solver event limit reached.')
+      const impact = resolveCollision(w, settings.materials, hit)
+      if (impact) {
+        impacts++
+        onImpact?.(impact)
+      }
+      pruneContacts(w, settings.materials)
+      hit = firstCollision(w, settings.materials, 0)
     }
   }
   if (remainder) w.clockRemainder = remainder

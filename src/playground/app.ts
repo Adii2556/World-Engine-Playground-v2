@@ -648,7 +648,10 @@ function start(step = false) {
   }
 }
 function stepWorldClock() {
-  for (const loss of advance(world, 0.1, settings))
+  for (const loss of advance(world, 0.1, settings, impact => {
+    if (!impact.repeatedContact)
+      message('world', 'Impact ' + impact.a + ' / ' + impact.b + ' (' + format(impact.impulseNs) + ' N·s).', impact)
+  }))
     message('world', 'Stabilization ended for ' + loss.target + ' (' + loss.supplier + ', ' + loss.reason + ').')
 }
 function tick() {

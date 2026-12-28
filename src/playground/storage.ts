@@ -113,6 +113,15 @@ export function validateWorld(w: World) {
   for (const l of w.links)
     if (!w.entities[l.a] || !w.entities[l.b] || l.a === l.b)
       throw Error('Invalid portal endpoints.')
+  if (w.collisionContacts !== undefined) {
+    if (!Array.isArray(w.collisionContacts)) throw Error('Invalid collision contacts.')
+    const seen = new Set<string>()
+    for (const pair of w.collisionContacts) {
+      if (!Array.isArray(pair) || pair.length !== 2 || pair.some(id => typeof id !== 'string' || !Object.hasOwn(w.entities, id)) ||
+          pair[0] >= pair[1] || seen.has(pair.join('/'))) throw Error('Invalid collision contact pair.')
+      seen.add(pair.join('/'))
+    }
+  }
   for (const m of Object.values(w.meters ?? {})) {
     for (const k of ['time', 'input', 'output'] as const) finite(m[k], k, 0)
     if (m.outputRemainder !== undefined) {

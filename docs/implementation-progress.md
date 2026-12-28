@@ -1,10 +1,10 @@
 # Physical energy overhaul · developer checkpoint
 
+**Milestone 10 complete on `overhaul/physical-energy`.** Swept classical-solid contacts transfer normal momentum, estimate compression damage, split stabilization billing at failure and remember active pairs across save/load. All 241 unit tests and 21 browser tests passed, as did the production build. Current scope and limitations are in [PROGRESS.md](../PROGRESS.md). Resume at Milestone 11.
+
 **Milestone 9 complete on `overhaul/physical-energy`.** Supported loads use mode-specific strength, local cross-sections, bending leverage, material origin and saved condition. The [matched-load experiment](language.md#structural-load-tests) compares temporary and reconstructed Ground under the same 85 N load.
 
 **Verification.** The isolated staged checkpoint passed all 231 unit tests (including 13 structural tests), all 20 browser tests and the type-checked production build. The matched-load regression checks dematerialization, progressive weakening, preservation of permanent mass and the saved condition.
-
-**Resume at Milestone 10.** Integrate the structural model with deterministic contacts and collision impulses. Milestones 10–16 remain open.
 
 **Milestone 8 complete on `overhaul/physical-energy`.** `Create(..., RawMaterials=[...])` reconstructs permanent matter from verified stock. Inputs of the output material are used first. An optional registry recipe specifies the mass fractions for the remainder. The operation prices reconstruction and physical state changes, commits consumption with creation, preserves leftovers and records the consumed identities and kilograms. Reconstructed mass incurs zero stabilization. The [language guide](language.md#permanent-reconstruction) includes an example for the Elemental laboratory.
 
