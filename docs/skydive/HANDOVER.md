@@ -2,6 +2,8 @@
 
 Implemented on sandbox/3d-phase-a on 2026-12-28. This is a playable WEP integration. Checkpoint and final regression results appear below.
 
+For the current finalization, operation support and actual latest verification, see [Phase 3](PHASE-3.md) and the [player guide](USER-GUIDE.md). The following records the historical Skydive and recovery checkpoints.
+
 ## Launch and controls
 From the repo root run `npm run sandbox:dev` and open http://127.0.0.1:5174. WASD, mouse, Space, Shift; E opens the editor, F casts, 1-4 cast slots, M mutes. Esc releases pointer lock. Original WEP: `npm run dev`.
 

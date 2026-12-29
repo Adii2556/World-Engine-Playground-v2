@@ -47,6 +47,8 @@ export type Action = {
   spacetimeSupply?: EffectSupply
   heatRemovedJ?: number
   reconstructionInputs?: ReconstructionInput[]
+  /** Prepared surviving raw bodies, so external physical hosts can preflight them. */
+  reconstructionRemainders?: Entity[]
   incorporation?: Incorporation
   structuralLoad?: ReturnType<typeof structuralLoad>
   motion?: ReturnType<typeof motionChange>

@@ -13,12 +13,13 @@
         <div class="title-panel">
           <h1>Groundworks</h1>
           <p>World Engine Playground</p>
-          <div class="world-metrics"><span id="body-count">— rocks</span><span id="world-time">0.0 s</span><span id="world-save-state">Local world</span></div>
+          <div class="world-metrics"><span id="body-count">— objects</span><span id="world-time">0.0 s</span><span id="world-save-state">Local world</span></div>
         </div>
         <div class="energy-panel" aria-label="Magical energy">
           <div class="energy-label"><span>Magical energy</span><strong id="energy-value">— ME</strong></div>
           <div class="energy-track"><progress id="energy-meter" value="0" max="200"></progress><span id="reserve-marker"></span></div>
           <div class="energy-details"><span id="reserve-value">Reserve —</span><span id="upkeep-value">Upkeep 0 ME</span></div>
+          <div class="energy-details"><span id="recovery-value">Recovery —</span><span id="upkeep-paid">Paid —</span></div>
         </div>
       </header>
       <div id="reticle" aria-hidden="true"></div>
@@ -48,19 +49,34 @@
           <label for="spell-name">Spell name<input id="spell-name" type="text" maxlength="80" autocomplete="off" /></label>
         </div>
         <div id="editor" class="editor"></div>
-        <p class="editor-note">WEP coordinates are Right, Forward, Up. Forward is world-space. Temporary Ground and Water are supported. Water is a rigid parcel proxy; bounded shape transformations, structural loads and condition edits are supported. <span id="detection-limit"></span></p>
+        <p class="editor-note">WEP coordinates are Right, Forward, Up. Ground and other discovered solids support matter editing and reconstruction. Water is a rigid parcel; Air, Fire and Energy are non-solid effects. <span id="detection-limit"></span></p>
         <div class="button-row">
           <button id="compile" type="button">Compile</button>
           <button id="cast" class="primary" type="button">Cast spell</button>
           <button id="interrupt" type="button" disabled>Interrupt</button>
         </div>
+        <p id="editor-message" role="status"></p>
         <div class="button-row">
           <button id="save" type="button">Save &amp; equip</button>
           <button id="resume" type="button">Return to field</button>
         </div>
-        <p id="editor-message" role="status"></p>
         <div class="log-heading"><h3>Cast log</h3><span id="runtime-details">No active cast</span></div>
         <pre id="log" aria-label="Cast log" tabindex="0">Compile a spell or cast the equipped spell from the field.</pre>
+        <details id="world-settings">
+          <summary>World &amp; controls</summary>
+          <label for="look-sensitivity">Mouse sensitivity <input id="look-sensitivity" type="range" min="0.5" max="2" step="0.1" value="1" /></label>
+          <div class="button-row">
+            <button id="save-world" type="button">Save world now</button>
+            <button id="export-world" type="button">Download world</button>
+            <button id="import-world" type="button">Load world file</button>
+          </div>
+          <div class="button-row">
+            <button id="export-recovery" type="button" hidden>Download previous save</button>
+            <button id="reset-world" type="button">Reset world</button>
+          </div>
+          <input id="world-file" type="file" accept=".json,application/json" hidden />
+          <p class="editor-note">Saves retain committed magical effects and ME. An in-progress spell's instructions will not resume after reload.</p>
+        </details>
       </aside>
     </main>
     <script type="module" src="/src/main.ts"></script>

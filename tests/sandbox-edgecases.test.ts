@@ -84,17 +84,17 @@ describe('sandbox native transaction boundaries', () => {
   it.each([
     ['Spatial(Region=R, Transformation="Expand", Factor=2)', /not supported/i],
     ['Temporal.Decelerate(R, Rate=0.5)', /not supported/i],
-    ['Create(Fire, Position=(2,2,3))', /temporary Ground|not supported/i],
-    ['Create(Air, Mass=1, Position=(2,2,3))', /temporary Ground|not supported/i],
-    ['Create(Ground, Mass=1, RawMaterials=[R])', /reconstruction|not supported/i],
-    ['Create(B)', /temporary Ground|blueprint|not supported/i],
+    ['Create(Fire, Position=(2,2,257))', /outside/i],
+    ['Create(Air, Mass=0.0001, Position=(2,2,3))', /mass|dimensions/i],
+    ['Create(Ground, Mass=3, RawMaterials=[R])', /insufficient/i],
+    ['Create(B, Position=(0,31,5))', /outside/i],
   ] as const)('rejects %s at its own transaction boundary', (operation, error) => {
     const game = sandbox()
     specimen(game)
     // Prepare the geometry or blueprint before the transaction under test.
-    const preparation = operation === 'Create(B)' ? '\nB = Observe.Scan(R)' : ''
+    const preparation = operation.startsWith('Create(B') ? '\nB = Observe.Scan(R)' : ''
     const prefix = findRock + preparation
-    const marker = operation === 'Create(B)' ? 'B' : 'R'
+    const marker = operation.startsWith('Create(B') ? 'B' : 'R'
     const machine = game.createMachine(prefix + '\n' + operation)
     checkpoint(game, machine, marker)
     const before = transactionState(game)
@@ -112,15 +112,15 @@ describe('sandbox native transaction boundaries', () => {
 
   it.each([
     ['Create(Ground, Mass=0.0001, Geometry=Cube(0.1))', /mass|dimensions/i],
-    ['Create(Ground, Mass=1001, Geometry=Cube(1))', /mass|dimensions/i],
+    ['Create(Ground, Mass=10001, Geometry=Cube(1))', /mass|dimensions/i],
     ['Create(Ground, Mass=1, Geometry=Cube(0.039))', /mass|dimensions/i],
-    ['Create(Ground, Mass=1, Geometry=Cube(2.01))', /mass|dimensions/i],
+    ['Create(Ground, Mass=1, Geometry=Cube(6.01))', /mass|dimensions/i],
     ['Create(Ground, Mass=1, Acceleration=Up)', /acceleration/i],
     ['Create(Ground, Mass=1, Geometry=Cube(0.2), Position=(2,2,0.01))', /below ground|outside/i],
-    ['Create(Ground, Mass=1, Speed=36, Direction=Forward)', /velocit|speed/i],
+    ['Create(Ground, Mass=1, Speed=121, Direction=Forward)', /velocit|speed/i],
     ['Modify(R.Position, (0,31,5))', /outside/i],
     ['Modify.Move(R, Down*6)', /below ground|outside/i],
-    ['Modify.ApplyForce(R, Forward*72, Duration=1)', /velocit|speed/i],
+    ['Modify.ApplyForce(R, Forward*242, Duration=1)', /velocit|speed/i],
     ['Modify.Rotate(R, 36001)', /yaw|angle/i],
   ] as const)('rejects unrepresentable body parameters in %s without paying', (operation, error) => {
     const game = sandbox()

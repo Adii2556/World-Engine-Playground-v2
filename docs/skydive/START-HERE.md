@@ -1,10 +1,10 @@
 # Start here — WEP 3D sandbox
 
-**Phase A is preparation.** The page is a diagnostic, ready to be replaced with your playable implementation. Work for 60 minutes, stabilize, then hand back to Codex.
+**The sandbox is playable.** Read the [player guide](USER-GUIDE.md) for controls and spells and [Phase 3](PHASE-3.md) for current results, operation coverage and model limits. The historical preparation and implementation plans below document the earlier checkpoints.
 
 - Repository `C:\Users\adity\Documents\ChatGPT\World Engine Playground`
 - Branch `sandbox/3d-phase-a`, branched from `audit/milestones-0-16` at `8e279262d24cef2169dc215417b560fd1df7a90d`.
-- From repository root (PowerShell), run `npm run sandbox:dev`. Open http://127.0.0.1:5174. Diagnostic should report PASS.
+- From repository root (PowerShell), run `npm run sandbox:dev`. Open http://127.0.0.1:5174 and click Enter field.
 - `npm run sandbox:build` type-checks and builds to `sandbox/dist/`.
 - `npm run sandbox:test` tests the built sandbox via a managed local preview. Build first; stop any manual preview before testing.
 - `npm run sandbox:preview` serves the built sandbox on http://127.0.0.1:4174.

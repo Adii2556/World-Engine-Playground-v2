@@ -50,6 +50,35 @@ function cast(game: SandboxWorld, source: string) {
 
 const waterSpell = spells.find(spell => spell.id === 'water_creation')!.source
 
+it('renders committed non-solid effects and removes persistent portal rings with their link', () => {
+  const game = new SandboxWorld(false), scene = sceneFor(game)
+  try {
+    const machine = cast(game, 'A=Create(Air,Mass=0.05,Position=(3,3,2))\nF=Create(Fire,Position=(4,3,2))\nE=Create(Energy,Position=(6,3,2))\nSpatial(Region=A,Transformation="Connect",Destination=E)')
+    expect(machine.state, machine.reason).toBe('finished')
+    scene.sync()
+    const ids = ['A', 'F', 'E'].map(variable => machine.variables.get(variable).id)
+    const materials = ids.map(id => {
+      const mesh = scene.meshes.get(id)!
+      expect(game.bindings.get(id)!.collider.isSensor()).toBe(true)
+      expect(mesh.position.toArray()).toEqual(Object.values(to3(game.world.entities[id].Position)))
+      expect(mesh.castShadow).toBe(false)
+      return mesh.material
+    })
+    expect(new Set(materials).size).toBe(3)
+    const rings = () => scene.scene.children.filter(child => child instanceof THREE.Mesh &&
+      child.geometry instanceof THREE.RingGeometry && child.geometry.parameters.outerRadius === 0.75)
+    expect(rings()).toHaveLength(2)
+    const release = cast(game, `A=Observe.Search(Identity="${ids[0]}").First\nModify.ReleaseStabilization(A)`)
+    expect(release.state, release.reason).toBe('finished')
+    scene.sync()
+    expect(game.world.links).toHaveLength(0)
+    expect(rings()).toHaveLength(0)
+    expect(scene.meshes.has(ids[0])).toBe(false)
+    expect(scene.meshes.has(ids[1])).toBe(true)
+    expect(scene.meshes.has(ids[2])).toBe(true)
+  } finally { scene.dispose(); game.dispose() }
+})
+
 it('renders the exact Water creation library spell and reconciles its paid resize and release', () => {
   const game = new SandboxWorld()
   const scene = sceneFor(game)
@@ -123,8 +152,8 @@ it('renders the exact Water creation library spell and reconciles its paid resiz
 })
 
 it.each([
-  'Create(Air, Mass=1)',
-  'Create(Fire)',
+  'Create(Air, Acceleration=Up)',
+  'Create(Fire, Temperature=10)',
   'Create(Water, Geometry=Plane(1,1))',
   'Create(Water, Mass=0.05, Temperature=-1)',
   'Create(Water, Mass=0.05, Temperature=100)',

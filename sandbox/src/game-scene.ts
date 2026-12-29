@@ -21,10 +21,21 @@ export class GameScene {
   private readonly rockMaterials: THREE.MeshStandardMaterial[]
   private readonly temporaryMaterial: THREE.MeshStandardMaterial
   private readonly waterMaterial = new THREE.MeshStandardMaterial({ color: 0x3dbedb, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.75 })
+  private readonly airMaterial = new THREE.MeshStandardMaterial({ color: 0xc8f4ff, transparent: true, opacity: 0.22, wireframe: true })
+  private readonly fireMaterial = new THREE.MeshStandardMaterial({ color: 0xffa32c, emissive: 0xff4c00, emissiveIntensity: 2, transparent: true, opacity: 0.8 })
+  private readonly energyMaterial = new THREE.MeshStandardMaterial({ color: 0xb1baff, emissive: 0x425aff, emissiveIntensity: 1.8, transparent: true, opacity: 0.72 })
+  private readonly materialColors = new Map([
+    ['Wood', new THREE.MeshStandardMaterial({ color: 0x8b6440, roughness: 0.95 })],
+    ['Iron', new THREE.MeshStandardMaterial({ color: 0x89939b, roughness: 0.45, metalness: 0.8 })],
+    ['Basalt', new THREE.MeshStandardMaterial({ color: 0x42484d, roughness: 0.93 })],
+  ])
   private readonly textures: THREE.Texture[] = []
   private readonly staticMeshes: THREE.Mesh[] = []
   private readonly pulseGeometry = new THREE.RingGeometry(0.3, 0.34, 32)
   private readonly pulses: Pulse[] = []
+  private readonly portalGeometry = new THREE.RingGeometry(0.69, 0.75, 48)
+  private readonly portalMaterial = new THREE.MeshBasicMaterial({ color: 0xa592ff, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+  private readonly portalMarkers = new Map<string, THREE.Mesh>()
 
   constructor(readonly host: HTMLElement, readonly game: SandboxWorld) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true })
@@ -143,9 +154,12 @@ export class GameScene {
       let mesh = this.meshes.get(id)
       if (!mesh) {
         const e = this.game.world.entities[id]
-        const material = e.Material === 'Water' ? this.waterMaterial : e.provenance?.origin === 'temporary' ? this.temporaryMaterial : this.rockMaterials[Number(id.slice(4)) % this.rockMaterials.length]
+        const material = e.Material === 'Water' ? this.waterMaterial : e.Material === 'Air' ? this.airMaterial :
+          e.Material === 'Fire' ? this.fireMaterial : e.Material === 'Energy' ? this.energyMaterial :
+          this.materialColors.get(e.Material) ?? (e.provenance?.origin === 'temporary' ? this.temporaryMaterial : this.rockMaterials[Number(id.slice(4)) % this.rockMaterials.length])
         mesh = new THREE.Mesh(this.geometry(e), material)
-        mesh.castShadow = mesh.receiveShadow = true
+        mesh.castShadow = !binding.collider.isSensor()
+        mesh.receiveShadow = true
         mesh.userData.entityId = id
         mesh.userData.geometryKey = binding.geometryKey
         this.scene.add(mesh)
@@ -155,6 +169,25 @@ export class GameScene {
       const p = binding.body.translation(), q = binding.body.rotation()
       mesh.position.set(p.x, p.y, p.z)
       mesh.quaternion.set(q.x, q.y, q.z, q.w)
+    }
+    const anchors = new Set(this.game.world.links.flatMap(link => [link.a, link.b]))
+    for (const [id, marker] of this.portalMarkers) {
+      if (anchors.has(id)) continue
+      this.scene.remove(marker)
+      this.portalMarkers.delete(id)
+    }
+    for (const id of anchors) {
+      const binding = this.game.bindings.get(id)
+      if (!binding) continue
+      let marker = this.portalMarkers.get(id)
+      if (!marker) {
+        marker = new THREE.Mesh(this.portalGeometry, this.portalMaterial)
+        marker.rotation.x = -Math.PI / 2
+        this.portalMarkers.set(id, marker)
+        this.scene.add(marker)
+      }
+      const p = binding.body.translation()
+      marker.position.set(p.x, p.y, p.z)
     }
     const player = this.game.playerBody.translation()
     this.camera.position.set(player.x, player.y + 0.59, player.z)
@@ -213,9 +246,14 @@ export class GameScene {
       mesh.geometry.dispose()
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(material)
     }
-    for (const material of [...materials, ...this.rockMaterials, this.temporaryMaterial, this.waterMaterial]) material.dispose()
+    for (const material of [...materials, ...this.rockMaterials, this.temporaryMaterial, this.waterMaterial,
+      this.airMaterial, this.fireMaterial, this.energyMaterial, ...this.materialColors.values()]) material.dispose()
     for (const pulse of this.pulses) pulse.mesh.material.dispose()
     this.pulseGeometry.dispose()
+    this.portalGeometry.dispose()
+    this.portalMaterial.dispose()
+    for (const marker of this.portalMarkers.values()) this.scene.remove(marker)
+    this.portalMarkers.clear()
     for (const texture of this.textures) texture.dispose()
     this.renderer.dispose()
     this.renderer.domElement.remove()

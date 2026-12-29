@@ -104,6 +104,8 @@ export function prepareReconstruction(output: Entity, refs: unknown, ctx: Contex
   }
   output.provenance = { origin: 'reconstructed', inputs }
   return {
+    proposedEntity: output,
+    reconstructionRemainders: withdrawals.flatMap(({ stock, leftover }) => leftover ? [{ ...stock.entity, ...leftover }] : []),
     quantity: output.Mass, workJ, heatRemovedJ, motion, reconstructionInputs: inputs,
     apply: () => {
       for (const { stock: { entity: e, initial } } of withdrawals) {

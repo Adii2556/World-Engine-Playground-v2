@@ -13,7 +13,7 @@
     "sandbox:dev": "vite --config sandbox/vite.config.ts",
     "sandbox:build": "tsc --noEmit -p sandbox/tsconfig.json && vite build --config sandbox/vite.config.ts",
     "sandbox:preview": "vite preview --config sandbox/vite.config.ts",
-    "sandbox:test": "playwright test --config sandbox/playwright.config.ts"
+    "sandbox:test": "node scripts/sandbox-browser-tests.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.0",

@@ -45,19 +45,124 @@ it('applies the force spell once, with WEP energy accounting', () => {
 
 })
 
-it('rejects unsupported mass edits before mutation or payment', () => {
+it('rejects unrepresentably small mass edits before mutation or payment', () => {
     const game = new SandboxWorld()
     const baseline = new SandboxWorld()
     const prefix = 'R = Observe.Search(Name="Ground sample", Radius=10).First'
     const paid = cast(baseline, prefix)
     const rock = Object.values(game.world.entities).find(e => e.Name === 'Ground sample')!
     const mass = rock.Mass; const bodyMass = game.bindings.get(rock.Identity)!.body.mass()
-    const vm = cast(game, prefix + '\nModify(R.Mass, 1.1)')
-    expect(vm.reason).toMatch(/not supported/i)
+    const vm = cast(game, prefix + '\nModify(R.Mass, 0.0001)')
+    expect(vm.reason).toMatch(/mass|dimensions/i)
     expect(vm.spent).toBeCloseTo(paid.spent, 10)
     expect(game.player.Energy!.Current).toBeCloseTo(baseline.player.Energy!.Current, 10)
     expect(rock.Mass).toBe(mass)
     expect(game.bindings.get(rock.Identity)!.body.mass()).toBeCloseTo(bodyMass, 10)
+})
+
+it.each(['Air', 'Fire', 'Energy'])('creates %s with real WEP charges and non-solid Rapier motion', material => {
+    const game = new SandboxWorld(false)
+    try {
+        const source = `T=Create(${material}, Position=(3,3,3)${material === 'Energy' ? '' : ', Velocity=Right*2'})`
+        const expected = new Machine(compile(source), structuredClone(game.world), game.playerId).run()
+        const vm = cast(game, source)
+        expect(expected.state, expected.reason).toBe('finished')
+        expect(vm.state, vm.reason).toBe('finished')
+        expect(vm.spent).toBeCloseTo(expected.spent, 9)
+        const id = vm.variables.get('T').id, entity = game.world.entities[id], binding = game.bindings.get(id)!
+        expect(entity.Material).toBe(material)
+        expect(binding.collider.isSensor()).toBe(true)
+        expect(entity.Mass).toBe(expected.world.entities[id].Mass)
+        game.step(1 / 60)
+        if (material === 'Energy') expect(entity.Position[0]).toBeCloseTo(3, 5)
+        else expect(entity.Position[0]).toBeGreaterThan(3)
+        expect(entity.Position[2]).toBeCloseTo(3, 5)
+        expect(entity.Velocity[0]).toBeCloseTo(material === 'Energy' ? 0 : 2, 5)
+        const destroyed = cast(game, `T=Observe.Search(Identity="${id}").First\nDestroy(T)`)
+        expect(destroyed.state, destroyed.reason).toBe('finished')
+        expect(game.bindings.has(id)).toBe(false)
+    } finally { game.dispose() }
+})
+
+it('edits mass and temperature and creates a blueprint with the original WEP fees', () => {
+    const game = new SandboxWorld()
+    try {
+        const source = 'R=Observe.Search(Name="Ground sample").First\nModify(R.Mass, 1.1)\nModify(R.Temperature, 24)\nB=Observe.Scan(R)\nT=Create(B, Position=(2,3,2))'
+        const expected = new Machine(compile(source), structuredClone(game.world), game.playerId).run()
+        const vm = cast(game, source)
+        expect(expected.state, expected.reason).toBe('finished')
+        expect(vm.state, vm.reason).toBe('finished')
+        expect(vm.spent).toBeCloseTo(expected.spent, 9)
+        for (const variable of ['R', 'T']) {
+            const id = vm.variables.get(variable).id, e = game.world.entities[id]
+            expect(e.Mass).toBeCloseTo(1.1, 7)
+            expect(e.Temperature).toBe(24)
+            expect(game.bindings.get(id)!.body.mass()).toBeCloseTo(e.Mass, 4)
+        }
+    } finally { game.dispose() }
+})
+
+it('reconstructs permanent stock with donor geometry and no new upkeep', () => {
+    const game = new SandboxWorld()
+    try {
+        const source = 'R=Observe.Search(Name="Ground sample").First\nT=Create(Ground, Mass=0.25, RawMaterials=[R], Position=(4,4,2))'
+        const expected = new Machine(compile(source), structuredClone(game.world), game.playerId).run()
+        const vm = cast(game, source)
+        expect(expected.state, expected.reason).toBe('finished')
+        expect(vm.state, vm.reason).toBe('finished')
+        expect(vm.spent).toBeCloseTo(expected.spent, 9)
+        for (const variable of ['R', 'T']) {
+            const id = vm.variables.get(variable).id, e = game.world.entities[id]
+            expect(e.Mass).toBe(expected.world.entities[id].Mass)
+            expect(e.provenance).toEqual(expected.world.entities[id].provenance)
+            expect(game.bindings.get(id)!.body.mass()).toBeCloseTo(e.Mass, 4)
+        }
+        game.step(1)
+        expect(game.world.stabilizationPaid?.[game.playerId] ?? 0).toBe(0)
+    } finally { game.dispose() }
+})
+
+it('records and reverses a physical rock with native WEP fees rather than undoing energy', () => {
+    const game = new SandboxWorld()
+    try {
+        const source = 'R=Observe.Search(Name="Ground sample").First\nS=Temporal.Record(R)\nModify.Move(R,Up*2)\nModify(R.Velocity,Right*2)\nModify.Transform(R,Cube(0.1))\nTemporal.Reverse(S)'
+        const expected = new Machine(compile(source), structuredClone(game.world), game.playerId).run()
+        const vm = cast(game, source)
+        expect(expected.state, expected.reason).toBe('finished')
+        expect(vm.state, vm.reason).toBe('finished')
+        expect(vm.spent).toBeCloseTo(expected.spent, 6)
+        const id = vm.variables.get('R').id
+        expect(game.world.entities[id].Geometry).toEqual(expected.world.entities[id].Geometry)
+        expect(game.world.entities[id].Mass).toEqual(expected.world.entities[id].Mass)
+        expect(game.player.Energy!.Current).toBeLessThan(200)
+        expect(game.bindings.get(id)!.body.translation().y).toBeCloseTo(expected.world.entities[id].Position[2], 5)
+    } finally { game.dispose() }
+})
+
+it('connects portal anchors through the WEP clock and teleports a Rapier sensor once', () => {
+    const game = new SandboxWorld()
+    try {
+        const source = 'A=Create(Energy, Position=(4,4,2))\nB=Create(Energy, Position=(10,4,2))\nT=Create(Air, Mass=0.05, Position=(2,4,2), Velocity=Right*2)\nSpatial.Connect(A,B)'
+        const expected = new Machine(compile(source), structuredClone(game.world), game.playerId).run()
+        const vm = cast(game, source)
+        expect(expected.state, expected.reason).toBe('finished')
+        expect(vm.state, vm.reason).toBe('finished')
+        expect(vm.spent).toBeCloseTo(expected.spent, 9)
+        expect(game.world.links).toEqual(expected.world.links)
+        const id = vm.variables.get('T').id
+        game.player.Energy!.Replenishment = 0
+        for (let i = 0; i < 60; i++) game.step(1 / 60)
+        expect(game.world.entities[id].Position[0]).toBeCloseTo(10, 3)
+        expect(game.world.entities[id].Velocity[0]).toBeCloseTo(2, 5)
+        expect(game.world.spacetimePaid?.[game.playerId]).toBeGreaterThan(0)
+        const saved = new SandboxWorld(true, JSON.parse(JSON.stringify(game.snapshot())))
+        try { expect(saved.world.links).toEqual(game.world.links) } finally { saved.dispose() }
+        game.player.Energy!.Current = game.player.Energy!.VitalReserve
+        game.step(1 / 60)
+        expect(game.world.links).toHaveLength(0)
+        expect(game.world.entities[vm.variables.get('A').id]).toBeDefined()
+        expect(game.world.entities[vm.variables.get('B').id]).toBeDefined()
+    } finally { game.dispose() }
 })
 
 it('creates, simulates, maintains and destroys temporary Ground', () => {
@@ -214,6 +319,59 @@ it('rejects transforming the player before payment', () => {
     game.dispose()
 })
 
+it('applies paid Self velocity and force without controller braking when input is idle', () => {
+    const game = new SandboxWorld(false)
+    try {
+        const source = 'Modify(Self.Velocity, (2,0,4))\nModify.ApplyForce(Self, Right*70, Duration=1)'
+        const oracle = new Machine(compile(source), structuredClone(game.world), game.playerId).run()
+        const vm = cast(game, source)
+        expect(vm.state, vm.reason).toBe('finished')
+        expect(oracle.state, oracle.reason).toBe('finished')
+        expect(vm.spent).toBeCloseTo(oracle.spent, 9)
+        expect(game.player.Velocity).toEqual([3, 0, 4])
+        const before = game.player.Position[2]
+        game.step(1 / 60)
+        expect(game.player.Velocity[0]).toBeCloseTo(3, 5)
+        expect(game.player.Position[2]).toBeGreaterThan(before)
+        expect(game.player.Velocity[2]).toBeLessThan(4)
+    } finally { game.dispose() }
+})
+
+it('mirrors physical yaw while preserving the paid WEP angle and locking unsupported axes', () => {
+    const game = new SandboxWorld(false)
+    try {
+        const vm = cast(game, 'T=Create(Ground, Mass=1, Geometry=Cube(0.2), Position=(3,3,5))\nModify.Rotate(T, 45)')
+        expect(vm.state, vm.reason).toBe('finished')
+        const id = vm.variables.get('T').id, body = game.bindings.get(id)!.body
+        expect(game.world.entities[id].Angle).toBe(45)
+        body.setAngvel({ x: 0, y: 1, z: 0 }, true)
+        game.step(1 / 60)
+        expect(game.world.entities[id].Angle).toBeGreaterThan(45)
+        expect(body.rotation().x).toBeCloseTo(0, 6)
+        expect(body.rotation().z).toBeCloseTo(0, 6)
+        const observed = cast(game, `T=Observe.Search(Identity="${id}").First\nA=Observe(T.Angle)`)
+        expect(observed.variables.get('A')).toBe(game.world.entities[id].Angle)
+    } finally { game.dispose() }
+})
+
+it('uses Rapier impact impulses with WEP structural failure and cleans up temporary matter', () => {
+    const game = new SandboxWorld(false)
+    try {
+        // A weak material makes the actual collision cross the unchanged WEP
+        // strength threshold at modest velocity.
+        game.world.rules!.materials.Ground.CompressiveStrengthPa = 5000
+        const vm = cast(game, 'T=Create(Ground, Mass=1, Geometry=Cube(0.1), Position=(3,3,2), Velocity=Down*5)')
+        expect(vm.state, vm.reason).toBe('finished')
+        const id = vm.variables.get('T').id
+        const body = game.bindings.get(id)!.body
+        for (let i = 0; i < 60 && game.world.entities[id]; i++) game.step(1 / 60)
+        expect(game.world.entities[id]).toBeUndefined()
+        expect(game.bindings.has(id)).toBe(false)
+        expect(game.physics.getRigidBody(body.handle)).toBeNull()
+        expect(game.world.stabilizationPaid?.[game.playerId]).toBeGreaterThan(0)
+    } finally { game.dispose() }
+})
+
 it('rejects oversized transforms before mutation or extra payment', () => {
     const game = new SandboxWorld()
     const baseline = new SandboxWorld()
@@ -221,12 +379,28 @@ it('rejects oversized transforms before mutation or extra payment', () => {
     const paid = cast(baseline, prefix)
     const rock = Object.values(game.world.entities).find(e => e.Name === 'Ground sample')!
     const geometry = structuredClone(rock.Geometry)
-    const collider = game.bindings.get(rock.Identity)!.collider; const vm = cast(game, prefix + '\nModify.Transform(R, Cube(3))')
+    const collider = game.bindings.get(rock.Identity)!.collider; const vm = cast(game, prefix + '\nModify.Transform(R, Cube(7))')
     expect(vm.reason).toMatch(/dimensions/i)
     expect(vm.spent).toBeCloseTo(paid.spent, 10)
     expect(rock.Geometry).toEqual(geometry)
     expect(game.bindings.get(rock.Identity)!.collider).toBe(collider)
     game.dispose(); baseline.dispose()
+})
+
+it.each([false, true])('permits faster projectiles without tunneling through the floor (streamed=%s)', streamed => {
+    const game = new SandboxWorld(streamed)
+    try {
+        const vm = cast(game, 'T=Create(Ground, Mass=0.1, Geometry=Cube(0.1), Position=(4,4,4), Velocity=Down*100)')
+        expect(vm.state, vm.reason).toBe('finished')
+        const id = vm.variables.get('T').id
+        for (let i = 0; i < 10; i++) game.step(1 / 60)
+        expect(game.world.entities[id].Position[2]).toBeGreaterThan(0)
+        expect(Math.abs(game.world.entities[id].Velocity[2])).toBeLessThan(2)
+        expect(game.world.time).toBeCloseTo(10 / 60, 12)
+        const tall = cast(game, 'T=Create(Air, Geometry=Sphere(2), Mass=1, Position=(4,4,100))')
+        expect(tall.state, tall.reason).toBe('finished')
+        expect(game.world.entities[tall.variables.get('T').id].Position[2]).toBe(100)
+    } finally { game.dispose() }
 })
 
 it('restores a transformed streamed rock and energy from a snapshot', () => {

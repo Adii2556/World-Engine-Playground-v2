@@ -51,6 +51,7 @@ export const special: Extension = (name, a, ctx) => {
       work('temporalReverseJPerMeter', distance(e.Position, restored.Position)), 'Temporal reversal work', 0)
     return {
       target: e.Identity,
+      proposedEntity: { ...e, ...restored, provenance },
       ...controlTask(geometryChannels(restored.Geometry) + Number(e.Mass !== restored.Mass) +
         Number(e.Temperature !== restored.Temperature) + Number(e.Condition !== restored.Condition) +
         restored.Velocity.filter((v, i) => v !== e.Velocity[i]).length +

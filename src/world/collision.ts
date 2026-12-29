@@ -6,7 +6,7 @@ import { biologicalProfile } from './biology'
 import { reinforcementFactor } from './reinforcement'
 import type { ControlRules } from '../engine/costs'
 
-const contactSeconds = 0.01
+export const contactSeconds = 0.01
 const axes = ['X', 'Y', 'Z'] as const
 type Registry = Record<string, Material>
 type Collider = { entity: Entity; material: Material; half: Vec }

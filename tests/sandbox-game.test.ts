@@ -74,10 +74,10 @@ describe('WEP 3D host', () => {
         'Spatial.Isolate(Self)',
         'Temporal(Target=Self, Transformation="Freeze")',
         'Modify(Self.Mass, 1)',
-        'Create(Fire, Mass=1)',
-        'Modify.Move(Self, Up * 100)',
+        'Create(Fire, Temperature=10)',
+        'Modify.Move(Self, Up * 300)',
         'Create(Ground, Geometry=Plane(1,1))',
-        'Create(Ground, Mass=1, Velocity=Up*40)',
+        'Create(Ground, Mass=1, Velocity=Up*121)',
       ]) {
         const machine = cast(game, source)
         expect(machine.state, source).toBe('failed')

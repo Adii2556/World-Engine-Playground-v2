@@ -130,6 +130,13 @@ it('validates persisted archive identities before creating physical objects', ()
     const duplicate = structuredClone(snapshot)
     duplicate.archive.slotIds[1][1] = duplicate.archive.slotIds[0][1]
     expect(() => new SandboxWorld(true, duplicate)).toThrow(/duplicate chunk slot/)
+    const badPosition = structuredClone(snapshot)
+    badPosition.world.entities[game.playerId].Position = [1e20, 0, 1]
+    expect(() => new SandboxWorld(true, badPosition)).toThrow(/saved position/)
+    const badArchived = structuredClone(snapshot)
+    const archived = badArchived.archive.procedural![0][1]
+    archived.Position = [1e20, 0, 1]
+    expect(() => new SandboxWorld(true, badArchived)).toThrow(/numeric range|saved position/)
     const loaded = new SandboxWorld(true, snapshot)
     try {
       expect(loaded.world.next).toBe(snapshot.world.next)
@@ -140,6 +147,103 @@ it('validates persisted archive identities before creating physical objects', ()
     } finally { loaded.dispose() }
   } finally { game.dispose() }
 })
+
+it('reaches the expanded active-body limit without evicting supplied objects or charging for an overflow creation', () => {
+  const game = new SandboxWorld()
+  try {
+    // Isolate residency capacity from the normal caster's energy budget.
+    Object.assign(game.player.Energy!, { Current: 10000, Maximum: 10000, Output: 10000, Replenishment: 0 })
+    const source = 'Create(Ground, Mass=0.001, Geometry=Cube(0.04), Position=(4,4,5))'
+    for (let i = 0; i < MAX_ENTITIES - 1; i++) cast(game, source)
+    expect(game.bindings.size).toBe(MAX_ENTITIES)
+    expect(Object.values(game.world.entities).filter(e => e.provenance?.origin === 'temporary')).toHaveLength(MAX_ENTITIES - 1)
+    const balance = game.player.Energy!.Current
+    const vm = game.createMachine(source)
+    while (vm.active) game.stepMachine(vm)
+    expect(vm.state).toBe('failed')
+    expect(vm.reason).toContain(`${MAX_ENTITIES} active bodies`)
+    expect(vm.spent).toBe(0)
+    expect(game.player.Energy!.Current).toBe(balance)
+    expectRegistries(game)
+  } finally { game.dispose() }
+})
+
+it('restores physical travel just beyond the conservative spell placement range', () => {
+  const game = new SandboxWorld()
+  try {
+    movePlayer(game, 65_600)
+    const restored = new SandboxWorld(true, JSON.parse(JSON.stringify(game.snapshot())))
+    try {
+      expect(restored.player.Position[0]).toBe(65_600)
+      expectRegistries(restored)
+      expect(restored.stream!.loadedChunks.size).toBe(9)
+    } finally { restored.dispose() }
+  } finally { game.dispose() }
+})
+
+it('compacts untouched procedural bodies and reloads exact state including legacy archives', () => {
+  const game = new SandboxWorld()
+  const id = game.stream!.identityForSlot('0,0:0')!
+  const modifiedId = game.stream!.identityForSlot('0,0:1')!
+  try {
+    for (let tick = 0; tick < 30; tick++) game.step(1 / 60)
+    const pristine = structuredClone(game.world.entities[id])
+    game.world.entities[modifiedId].Name = 'Modified archive specimen'
+    const modified = structuredClone(game.world.entities[modifiedId])
+    movePlayer(game, 200)
+    const snapshot = game.snapshot()
+    expect(snapshot.archive.procedural!.some(([key]) => key === id)).toBe(true)
+    expect(snapshot.archive.dormant).toEqual([modified])
+    const restored = new SandboxWorld(true, JSON.parse(JSON.stringify(snapshot)))
+    try {
+      movePlayer(restored, 0)
+      // JSON normalizes negative zero, preserving the numeric motion state.
+      expect(JSON.stringify(restored.world.entities[id])).toBe(JSON.stringify(pristine))
+      expect(JSON.stringify(restored.world.entities[modifiedId])).toBe(JSON.stringify(modified))
+      expectRegistries(restored)
+    } finally { restored.dispose() }
+
+    // A version-1 snapshot with full original records still migrates losslessly.
+    const legacy = structuredClone(snapshot)
+    legacy.version = 1
+    const record = legacy.archive.procedural!.findIndex(([key]) => key === id)
+    legacy.archive.procedural!.splice(record, 1)
+    legacy.archive.dormant.push(pristine)
+    const migrated = new SandboxWorld(true, legacy)
+    try {
+      expect(migrated.snapshot().archive.procedural!.some(([key]) => key === id)).toBe(true)
+      movePlayer(migrated, 0)
+      expect(migrated.world.entities[id]).toEqual(pristine)
+    } finally { migrated.dispose() }
+  } finally { game.dispose() }
+})
+
+it('retains changed and destroyed identities through three extended archive save/load cycles', () => {
+  let game = new SandboxWorld()
+  try {
+    const moved = game.stream!.identityForSlot('0,0:0')!, destroyed = game.stream!.identityForSlot('0,0:1')!
+    cast(game, `R=Observe.Search(Identity="${moved}").First\nModify.Move(R,Right)\nModify(R.Name,"Archive specimen")\nD=Observe.Search(Identity="${destroyed}").First\nDestroy(D)`)
+    const position = game.world.entities[moved].Position.slice()
+    for (let cycle = 0; cycle < 3; cycle++) {
+      for (let i = 1; i <= 20; i++) {
+        movePlayer(game, (cycle * 20 + i) * 64, cycle % 2 ? 64 : -64)
+        expectRegistries(game)
+      }
+      const snapshot = JSON.parse(JSON.stringify(game.snapshot()))
+      expect(snapshot.archive.procedural.length).toBeGreaterThan(200)
+      expect(snapshot.archive.dormant).toHaveLength(1)
+      expect(new Set(snapshot.archive.slotIds.map((pair: [string, string]) => pair[1])).size).toBe(snapshot.archive.slotIds.length)
+      const restored = new SandboxWorld(true, snapshot)
+      game.dispose()
+      game = restored
+      movePlayer(game, 0)
+      expect(game.world.entities[moved].Position).toEqual(position)
+      expect(game.world.entities[moved].Name).toBe('Archive specimen')
+      expect(game.world.entities[destroyed]).toBeUndefined()
+      expect(game.stream!.identityForSlot('0,0:1')).toBe(destroyed)
+    }
+  } finally { game.dispose() }
+}, 20_000)
 
 it('renders one shared-geometry terrain mesh per collider and recycles tiles on travel', () => {
   const game = new SandboxWorld()

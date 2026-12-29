@@ -317,6 +317,37 @@ export function mountSpellLibrary(options: SpellLibraryMountOptions): MountedSpe
   }
   button('New spell', () => switchTo(newDraft))
   button('Save', () => save(false))
+  const importInput = doc.createElement('input')
+  importInput.type = 'file'
+  importInput.accept = '.json,application/json'
+  importInput.hidden = true
+  button('Import spell', () => importInput.click())
+  button('Export spell', () => change(() => {
+    const draft = validateDraft(currentDraft(), library.maxSourceLength)
+    const data = { version: 2, kind: 'spell', id: selected.id, ...draft }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+    const link = doc.createElement('a')
+    link.href = url
+    link.download = `${draft.name.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'spell'}.json`
+    link.click()
+    win.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    report('Spell exported.')
+  }))
+  importInput.addEventListener('change', async () => {
+    const file = importInput.files?.[0]
+    importInput.value = ''
+    if (!file) return
+    try {
+      const data = JSON.parse(await file.text())
+      if (!data || data.version !== 2 || data.kind !== 'spell' || typeof data.name !== 'string' || typeof data.source !== 'string') {
+        throw Error('Choose a version 2 WEP spell file.')
+      }
+      if (isDirty() && !confirm('Discard unsaved changes to import this spell?')) return
+      open(library.save(NEW_ID, { name: data.name, source: data.source }))
+      refresh()
+      report('Imported spell saved. Compile to check sandbox support.')
+    } catch (error) { report(error instanceof Error ? error.message : String(error), true) }
+  }, { signal })
   const equip = button('Equip saved spell', () => change(() => {
     if (isDirty()) throw Error('Save your changes before equipping the spell.')
     library.equip(selected.id)
@@ -352,7 +383,7 @@ export function mountSpellLibrary(options: SpellLibraryMountOptions): MountedSpe
   const dirty = doc.createElement('p')
   dirty.className = 'spell-library-dirty'
   dirty.setAttribute('role', 'status')
-  wrapper.append(actions, dirty, slots, warning)
+  wrapper.append(actions, importInput, dirty, slots, warning)
   controls.append(wrapper)
   const hud = options.quickCastHUD ? doc.createElement('div') : undefined
   if (hud) {

@@ -167,7 +167,7 @@ describe('sandbox magic event integration', () => {
   it('captures creation, movement and release in commit order even within one cast', () => {
     const game = new SandboxWorld(false)
     try {
-      const denied = cast(game, 'Create(Ground, Mass=2, Position=(2,3,100))')
+      const denied = cast(game, 'Create(Ground, Mass=2, Position=(2,3,257))')
       expect(denied.state).toBe('failed')
       expect(denied.spent).toBe(0)
       expect(events(game)).toEqual([])

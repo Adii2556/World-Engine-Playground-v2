@@ -78,6 +78,10 @@ h2 { font: 24px Georgia, serif; letter-spacing: .01em; }
 .editor-note { color: #b5c8b6; line-height: 1.4; font-size: 11px; }
 .button-row { display: flex; gap: 7px; flex-wrap: wrap; }
 .button-row button { flex: 1 1 auto; }
+#world-settings { font-size: 12px; color: #b9cabb; }
+#world-settings summary { cursor: pointer; padding: 5px 0; }
+#world-settings label { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 8px; }
+#world-settings .button-row { margin: 5px 0; }
 #editor-message { color: #c5dfc3; font-size: 12px; min-height: 16px; overflow-wrap: anywhere; }
 #editor-message.error { color: #ffd0a9; }
 .log-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }

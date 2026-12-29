@@ -2,6 +2,8 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { Fault } from '../../src/language/ast'
 import { Machine } from '../../src/engine/runtime'
 import { SpellEditor } from '../../src/playground/editor'
+import { upkeepRequests } from '../../src/playground/energy-view'
+import { defaultSettings } from '../../src/engine/costs'
 import { spells } from '../../src/scenarios/library'
 import { MAX_SOURCE_LENGTH, SandboxWorld, type Controls } from './game-world'
 import { GameScene } from './game-scene'
@@ -52,9 +54,21 @@ const examples: SpellRecord[] = [
 ]
 async function initialize() {
   await RAPIER.init()
-  const worldKey = 'wep-sandbox-world-v1'; let saveEnabled = true; let game: SandboxWorld;
-  try { const saved = localStorage.getItem(worldKey); game = saved ? new SandboxWorld(true, JSON.parse(saved)) : new SandboxWorld() } catch (error) { console.warn('World restore failed', error); saveEnabled = false; game = new SandboxWorld();}
-  el('world-save-state').textContent = saveEnabled ? 'Auto-save on' : 'Save unavailable';
+  const worldKey = 'wep-sandbox-world-v1'
+  let saveEnabled = true, changingWorld = false
+  let previousSave: string | null = null
+  let game: SandboxWorld
+  try {
+    previousSave = localStorage.getItem(worldKey)
+    game = previousSave ? new SandboxWorld(true, JSON.parse(previousSave)) : new SandboxWorld()
+    previousSave = null
+  } catch (error) {
+    console.warn('World restore failed', error)
+    saveEnabled = false
+    game = new SandboxWorld()
+  }
+  el('world-save-state').textContent = saveEnabled ? 'Auto-save on' : 'Previous save unavailable'
+  el('export-recovery').hidden = previousSave === null
   const scene = new GameScene(el('scene'), game)
   const emitMagicFx = scene.emitMagicFx.bind(scene)
   const sound = new SoundBank()
@@ -65,9 +79,32 @@ async function initialize() {
   const keys = new Set<string>()
   let jump = false
   let yaw = 0, pitch = -0.15
+  let sensitivity = 1
+  const sensitivityInput = el<HTMLInputElement>('look-sensitivity')
+  try {
+    const saved = Number(localStorage.getItem('wep-sandbox-look-sensitivity') ?? 1)
+    if (Number.isFinite(saved)) sensitivity = Math.max(0.5, Math.min(2, saved))
+  } catch { /* Control settings are optional when browser storage is unavailable. */ }
+  sensitivityInput.value = String(sensitivity)
   let activation: Machine | undefined
-  const saveWorld = () => { if (!saveEnabled || activation?.active) return; try { localStorage.setItem(worldKey, JSON.stringify(game.snapshot())); el('world-save-state').textContent = 'Saved locally' } catch (error) { saveEnabled = false; el('world-save-state').textContent = 'Save failed'; console.warn('World save failed', error) } };
-  const saveTimer = window.setInterval(saveWorld, 10000);
+  const saveWorld = (manual = false) => {
+    if (changingWorld || !saveEnabled && !manual) return false
+    if (manual && previousSave !== null && !window.confirm('Replace the unreadable previous world save? Download it first if you need a copy.')) return false
+    try {
+      localStorage.setItem(worldKey, JSON.stringify(game.snapshot()))
+      saveEnabled = true
+      previousSave = null
+      el('export-recovery').hidden = true
+      el('world-save-state').textContent = 'Saved locally'
+      return true
+    } catch (error) {
+      saveEnabled = false
+      el('world-save-state').textContent = 'Save failed · download world'
+      console.warn('World save failed', error)
+      return false
+    }
+  }
+  const saveTimer = window.setInterval(() => saveWorld(), 10000)
   let seenLog = 0
   let displayedState = ''
   let castSource = ''
@@ -90,6 +127,15 @@ async function initialize() {
   function setStatus(text: string, state: string) {
     castStatus.textContent = text
     castStatus.dataset.state = state
+  }
+
+  function downloadWorld(data: string, filename: string) {
+    const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   function clearInput() { keys.clear(); jump = false }
   function locked() { return document.pointerLockElement === canvas }
@@ -171,7 +217,9 @@ async function initialize() {
         if ((entry.seq ?? 0) <= seenLog) continue
         const op = entry.details?.operation
         if (entry.kind === 'operation' && typeof op === 'string' && (op === 'Create' || op === 'Destroy' || op.startsWith('Modify')) && performance.now() - lastSound > 180) {
-          sound.play(op === 'Create' ? 'create' : op === 'Destroy' ? 'destroy' : 'cast', 0.25)
+          const target = typeof entry.details?.target === 'string' ? game.world.entities[entry.details.target] : undefined
+          sound.play(op === 'Create' ? target?.Material === 'Fire' ? 'fire' : target?.Material === 'Energy' ? 'energy' : 'create' :
+            op === 'Destroy' || op === 'Modify.ReleaseStabilization' ? 'destroy' : 'cast', 0.25)
           lastSound = performance.now()
         }
       }
@@ -212,9 +260,13 @@ async function initialize() {
     meter.value = energy.Current
     el('reserve-marker').style.left = `${energy.VitalReserve / energy.Maximum * 100}%`
     el('reserve-value').textContent = `Reserve ${energy.VitalReserve.toFixed(0)} ME`
-    el('upkeep-value').textContent = `Upkeep paid ${((game.world.stabilizationPaid?.[game.playerId] ?? 0) + (game.world.reinforcementPaid?.[game.playerId] ?? 0) + (game.world.spacetimePaid?.[game.playerId] ?? 0)).toFixed(2)} ME`
+    const upkeep = upkeepRequests(game.world, game.world.rules ?? defaultSettings).filter(request => request.supplier === game.playerId)
+    const rate = upkeep.reduce((sum, request) => sum + (request.rate ?? 0), 0)
+    el('upkeep-value').textContent = `Upkeep ${upkeep.some(request => request.rate === undefined) ? 'unavailable' : `${rate.toFixed(3)} ME/s`}`
+    el('upkeep-paid').textContent = `Paid ${((game.world.stabilizationPaid?.[game.playerId] ?? 0) + (game.world.reinforcementPaid?.[game.playerId] ?? 0) + (game.world.spacetimePaid?.[game.playerId] ?? 0)).toFixed(2)} ME`
+    el('recovery-value').textContent = `Base recovery ${energy.Replenishment.toFixed(2)} ME/cycle`
     el('world-time').textContent = `${game.world.time.toFixed(1)} s`
-    el('body-count').textContent = `${game.bindings.size - 1} rocks`
+    el('body-count').textContent = `${game.bindings.size - 1} objects`
     if (game.stream) el('detection-limit').textContent = `Radius limit < ${Math.floor(game.stream.detectionRadius * 10) / 10} m. With Radius omitted, only resident entities are searched.`
     const target = scene.aimedEntity()
     el('reticle').classList.toggle('target', !!target)
@@ -246,12 +298,21 @@ async function initialize() {
         game.slice(activation)
         displayCast()
       }
-      game.drainMagicFx(emitMagicFx)
+      game.drainMagicFx((kind, position) => {
+        emitMagicFx(kind, position)
+        if (kind !== 'impact' || performance.now() - lastSound < 180) return
+        const distance = Math.hypot(position.x - scene.camera.position.x, position.y - scene.camera.position.y, position.z - scene.camera.position.z)
+        if (distance < 16) {
+          sound.play('impact', 0.3 * (1 - distance / 16))
+          lastSound = performance.now()
+        }
+      })
       scene.render(dt)
       renderHUD(now)
       frameId = requestAnimationFrame(frame)
     } catch (error) {
       console.error(error)
+      saveEnabled = false
       setStatus(`Simulation stopped: ${error instanceof Error ? error.message : String(error)}`, 'failed')
       setMessage(castStatus.textContent ?? 'Simulation stopped.', true)
       status.textContent = 'Simulation stopped. Reload to reset the field.'
@@ -264,7 +325,7 @@ async function initialize() {
   }
 
   const libraryControls = document.createElement('div')
-  message.before(libraryControls)
+  el('world-settings').before(libraryControls)
   spellbook = mountSpellLibrary({
     examples, select: spellSelect, name: spellName, saveButton: el<HTMLButtonElement>('save'),
     controls: libraryControls, equippedName: el('equipped-name'), maxSourceLength: MAX_SOURCE_LENGTH,
@@ -285,12 +346,52 @@ async function initialize() {
   compileButton.addEventListener('click', compileDraft, { signal })
   castButton.addEventListener('click', () => spellbook?.castDraft(), { signal })
   interruptButton.addEventListener('click', interrupt, { signal })
+  sensitivityInput.addEventListener('input', () => {
+    sensitivity = Number(sensitivityInput.value)
+    try { localStorage.setItem('wep-sandbox-look-sensitivity', String(sensitivity)) } catch { /* Session setting still applies. */ }
+  }, { signal })
+  el('save-world').addEventListener('click', () => {
+    if (saveWorld(true)) setMessage('World saved. Committed spell effects will be restored.')
+  }, { signal })
+  el('export-world').addEventListener('click', () => {
+    try { downloadWorld(JSON.stringify(game.snapshot()), 'wep-world.json') }
+    catch (error) { setMessage(`World export failed: ${error}`, true) }
+  }, { signal })
+  el('export-recovery').addEventListener('click', () => {
+    if (previousSave !== null) downloadWorld(previousSave, 'wep-world-recovery.json')
+  }, { signal })
+  const worldFile = el<HTMLInputElement>('world-file')
+  el('import-world').addEventListener('click', () => worldFile.click(), { signal })
+  worldFile.addEventListener('change', async () => {
+    const file = worldFile.files?.[0]
+    worldFile.value = ''
+    if (!file) return
+    try {
+      const candidate = new SandboxWorld(true, JSON.parse(await file.text()))
+      let payload: string
+      try { payload = JSON.stringify(candidate.snapshot()) } finally { candidate.dispose() }
+      if (!window.confirm(`Replace the current world with this file?${spellbook?.isDirty() ? ' The unsaved spell draft will be lost.' : ''}`)) return
+      localStorage.setItem(worldKey, payload)
+      changingWorld = true
+      spellbook?.destroy()
+      window.location.reload()
+    } catch (error) { setMessage(`World load failed: ${error}`, true) }
+  }, { signal })
+  el('reset-world').addEventListener('click', () => {
+    if (!window.confirm(`Reset this world, including position, ME and all changed objects? Saved spells will be kept.${spellbook?.isDirty() ? ' The unsaved spell draft will be lost.' : ''}`)) return
+    try {
+      localStorage.removeItem(worldKey)
+      changingWorld = true
+      spellbook?.destroy()
+      window.location.reload()
+    } catch (error) { setMessage(`World reset failed: ${error}`, true) }
+  }, { signal })
   document.addEventListener('pointerlockchange', syncPointer, { signal })
   document.addEventListener('pointerlockerror', () => { status.textContent = 'Mouse capture is unavailable. Click Enter field to retry.' }, { signal })
   document.addEventListener('mousemove', event => {
     if (!locked() || !panel.hidden) return
-    yaw -= event.movementX * 0.0023
-    pitch = Math.max(-1.52, Math.min(1.52, pitch - event.movementY * 0.0023))
+    yaw = (yaw - event.movementX * 0.0023 * sensitivity) % (2 * Math.PI)
+    pitch = Math.max(-1.52, Math.min(1.52, pitch - event.movementY * 0.0023 * sensitivity))
     scene.look(yaw, pitch)
   }, { signal })
   window.addEventListener('keydown', event => {
@@ -313,8 +414,13 @@ async function initialize() {
   window.addEventListener('blur', clearInput, { signal })
   document.addEventListener('visibilitychange', clearInput, { signal })
   window.addEventListener('resize', () => scene.resize(), { signal })
-  window.addEventListener('pagehide', () => {
-    saveWorld(); window.clearInterval(saveTimer);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) { previous = performance.now(); accumulator = 0; clearInput() }
+  }, { signal })
+  window.addEventListener('pagehide', event => {
+    saveWorld()
+    if (event.persisted) return
+    window.clearInterval(saveTimer)
     disposed = true
     events.abort()
     cancelAnimationFrame(frameId)
@@ -323,7 +429,7 @@ async function initialize() {
     sound.dispose()
     scene.dispose()
     game.dispose()
-  }, { once: true })
+  }, { signal })
 
   scene.look(yaw, pitch)
   scene.render(0)

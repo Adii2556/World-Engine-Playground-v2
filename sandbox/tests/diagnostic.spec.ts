@@ -17,7 +17,7 @@ test('the offline first-person field runs a real paid WEP rock spell', async ({ 
     return gl?.getParameter(gl.VERSION)
   })
   expect(webgl).toContain('WebGL 2')
-  await expect(page.locator('#body-count')).toContainText('rocks')
+  await expect(page.locator('#body-count')).toContainText('objects')
   await page.locator('#open-editor').click()
   await expect(page.locator('#spell-panel')).toBeVisible()
   await page.getByRole('button', { name: 'Compile', exact: true }).click()

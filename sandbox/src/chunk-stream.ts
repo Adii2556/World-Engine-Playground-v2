@@ -3,8 +3,15 @@ import type { Machine } from '../../src/engine/runtime'
 import { validateWorld } from '../../src/playground/storage'
 import { defaultSettings } from '../../src/engine/costs'
 import { defaultBody } from '../../src/world/geometry'
-import { add, defaults, distance, removeEntity, type Entity, type Geometry, type Vec, type World } from '../../src/world/model'
-export type ChunkArchive = { seed: number; visited: string[]; slotIds: [string, string][]; dormant: Entity[] }
+import { add, defaults, distance, proposeEntity, removeEntity, type Entity, type Geometry, type Vec, type World } from '../../src/world/model'
+type CompactRock = { slot: string; Position: Vec; Velocity: Vec }
+type ArchivedEntity = Entity | CompactRock
+export type ChunkArchive = {
+  seed: number; visited: string[]; slotIds: [string, string][]; dormant: Entity[]
+  // Older snapshots contain only full dormant records. New snapshots can also
+  // reconstruct unchanged procedural bodies from the saved seed and rules.
+  procedural?: [string, CompactRock][]
+}
 
 export const CHUNK_SIZE = 32
 export const ROCKS_PER_CHUNK = 4
@@ -31,7 +38,9 @@ function requiresLiveEntity(e: Entity) {
 /** WEP is Z-up, so only the first two components determine a chunk. */
 export function chunkAt([x, y, z]: Vec): ChunkCoord {
   const coord = { x: Math.floor(x / CHUNK_SIZE) || 0, y: Math.floor(y / CHUNK_SIZE) || 0 }
-  if (![x, y, z].every(Number.isFinite) || !Number.isSafeInteger(coord.x * CHUNK_SIZE) || !Number.isSafeInteger(coord.y * CHUNK_SIZE))
+  const valid = (value: number) => Number.isSafeInteger(value * CHUNK_SIZE) &&
+    Math.fround(value * CHUNK_SIZE) < Math.fround((value + 1) * CHUNK_SIZE)
+  if (![x, y, z].every(Number.isFinite) || !valid(coord.x) || !valid(coord.y))
     throw Error('Position is outside the numeric range of terrain chunks.')
   return coord
 }
@@ -104,8 +113,9 @@ export class ChunkStream {
   readonly reserveEntities: number
   private readonly visited = new Set<string>()
   private readonly slotIds = new Map<string, string>()
+  private readonly idSlots = new Map<string, string>()
   private readonly terrain = new Map<string, TerrainChunk>()
-  private readonly dormant = new Map<string, Entity>()
+  private readonly dormant = new Map<string, ArchivedEntity>()
   private readonly byChunk = new Map<string, Set<string>>()
   private disposed = false
   private detectionLimit: number | undefined
@@ -128,10 +138,45 @@ export class ChunkStream {
   /** Explicit detection radii must be strictly below this distance in metres. */
   get detectionRadius() { return this.detectionLimit ?? 0 }
   snapshotArchive(): ChunkArchive {
-    return structuredClone({ seed: this.seed, visited: [...this.visited], slotIds: [...this.slotIds], dormant: [...this.dormant.values()] })
+    const dormant: Entity[] = [], procedural: [string, CompactRock][] = []
+    for (const [id, record] of this.dormant) {
+      if ('slot' in record) procedural.push([id, record])
+      else dormant.push(record)
+    }
+    return structuredClone({ seed: this.seed, visited: [...this.visited], slotIds: [...this.slotIds], dormant, procedural })
   }
 
-  restoreArchive(a: ChunkArchive) {
+  private proceduralRock(id: string, key: string): Entity {
+    const [x, y, index] = key.split(/[:,]/).map(Number)
+    const slot = rockSlots(this.seed, { x, y })[index]
+    const ground = this.world.rules?.materials.Ground ?? defaults.Ground
+    const body = defaultBody(ground, { Geometry: slot.geometry })
+    // Recreate this already allocated identity without changing the live sequence.
+    return proposeEntity({ ...this.world, entities: {}, next: Number(id.slice(4)) }, slot.name, 'Ground', slot.position, ground, body)
+  }
+
+  private compact(e: Entity): ArchivedEntity {
+    const slot = this.idSlots.get(e.Identity)
+    if (slot) {
+      const original = this.proceduralRock(e.Identity, slot)
+      // Preserve all magical and physical changes. Motion alone is the common
+      // case and is stored at full precision without copying fixed metadata.
+      const keys = new Set([...Object.keys(original), ...Object.keys(e)]) as Set<keyof Entity>
+      keys.delete('Position'); keys.delete('Velocity')
+      if ([...keys].every(key => JSON.stringify(e[key]) === JSON.stringify(original[key]))) {
+        return { slot, Position: [...e.Position], Velocity: [...e.Velocity] }
+      }
+    }
+    return structuredClone(e)
+  }
+
+  private materialize(id: string, record: ArchivedEntity): Entity {
+    return 'slot' in record
+      ? { ...this.proceduralRock(id, record.slot), Position: record.Position, Velocity: record.Velocity }
+      : record
+  }
+
+  restoreArchive(a: ChunkArchive, validatePhysical?: (e: Entity) => void) {
     if (!a || a.seed !== this.seed || this.visited.size || this.dormant.size ||
         !Array.isArray(a.visited) || !Array.isArray(a.slotIds) || !Array.isArray(a.dormant)) throw Error('Invalid chunk archive state.')
     const visited = new Set(a.visited)
@@ -144,6 +189,7 @@ export class ChunkStream {
       const n = typeof id === 'string' ? Number(id.slice(4)) : NaN
       return Number.isSafeInteger(n) && n >= 1 && n < this.world.next && id === `ENT-${String(n).padStart(3, '0')}`
     }
+    if (Object.keys(this.world.entities).some(id => !validId(id))) throw Error('Invalid active entity identity.')
     const slots = new Map<string, string>(), generatedIds = new Set<string>()
     for (const pair of a.slotIds) {
       if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string') throw Error('Invalid chunk slot.')
@@ -163,16 +209,29 @@ export class ChunkStream {
       entities[e.Identity] = e
       archived.push(e)
     }
+    if (a.procedural !== undefined && !Array.isArray(a.procedural)) throw Error('Invalid procedural archive.')
+    for (const pair of a.procedural ?? []) {
+      if (!Array.isArray(pair) || pair.length !== 2) throw Error('Invalid procedural archive record.')
+      const [id, record] = pair
+      if (!record || !validId(id) || slots.get(record.slot) !== id || Object.hasOwn(entities, id)) {
+        throw Error('Invalid or duplicate procedural entity.')
+      }
+      const e = this.materialize(id, structuredClone(record))
+      chunkAt(e.Position)
+      entities[id] = e
+      archived.push(e)
+    }
     // Validate the complete saved WEP state using its own version-2 validator.
     const checked = validateWorld({ ...this.world, entities }, defaultSettings)
+    for (const e of Object.values(checked.entities)) validatePhysical?.(e)
     Object.assign(this.world, { ...checked, entities: this.world.entities })
     for (const key of visited) this.visited.add(key)
-    for (const [key, id] of slots) this.slotIds.set(key, id)
+    for (const [key, id] of slots) { this.slotIds.set(key, id); this.idSlots.set(id, key) }
     for (const e of archived) {
       const key = chunkKey(chunkAt(e.Position)), ids = this.byChunk.get(key) ?? new Set<string>()
       ids.add(e.Identity)
       this.byChunk.set(key, ids)
-      this.dormant.set(e.Identity, e)
+      this.dormant.set(e.Identity, this.compact(e))
     }
   }
   private archive(e: Entity) {
@@ -180,12 +239,13 @@ export class ChunkStream {
     const ids = this.byChunk.get(key) ?? new Set<string>()
     ids.add(e.Identity)
     this.byChunk.set(key, ids)
-    this.dormant.set(e.Identity, structuredClone(e))
+    this.dormant.set(e.Identity, this.compact(e))
     removeEntity(this.world, e.Identity)
   }
 
   private restore(id: string) {
-    const e = this.dormant.get(id)!
+    const record = this.dormant.get(id)!
+    const e = this.materialize(id, record)
     if (Object.hasOwn(this.world.entities, id)) throw Error(`Archived entity identity ${id} is already in use.`)
     const key = chunkKey(chunkAt(e.Position)), ids = this.byChunk.get(key)!
     ids.delete(id)
@@ -203,8 +263,9 @@ export class ChunkStream {
       if (this.slotIds.has(slot.key)) continue
       const body = defaultBody(ground, { Geometry: slot.geometry })
       const e = add(this.world, slot.name, 'Ground', slot.position, ground, body)
-      this.archive(e)
       this.slotIds.set(slot.key, e.Identity)
+      this.idSlots.set(e.Identity, slot.key)
+      this.archive(e)
     }
     // Never regenerate a visited chunk, including deleted or migrated slots.
     this.visited.add(key)
@@ -254,15 +315,14 @@ export class ChunkStream {
     // Rank live and archived independent entities together. Migration follows the
     // actual Position, never the original procedural slot. If a player concentrates
     // too many rocks in one area, the nearest stay resident and the rest stay saved.
-    const candidates: Entity[] = []
+    const candidates: { id: string; distance: number }[] = []
     for (const e of Object.values(this.world.entities)) {
-      if (!pinned.has(e.Identity) && neighborhood.has(chunkKey(chunkAt(e.Position)))) candidates.push(e)
+      if (!pinned.has(e.Identity) && neighborhood.has(chunkKey(chunkAt(e.Position)))) candidates.push({ id: e.Identity, distance: distance(position, e.Position) })
     }
     for (const key of neighborhood.keys()) {
-      for (const id of this.byChunk.get(key) ?? []) if (!pinned.has(id)) candidates.push(this.dormant.get(id)!)
+      for (const id of this.byChunk.get(key) ?? []) if (!pinned.has(id)) candidates.push({ id, distance: distance(position, this.dormant.get(id)!.Position) })
     }
-    const ranked = candidates.map(e => ({ id: e.Identity, distance: distance(position, e.Position) }))
-      .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id))
+    const ranked = candidates.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id))
     const room = Math.max(0, this.maxEntities - this.reserveEntities - pinned.size)
     const keep = new Set([...pinned, ...ranked.slice(0, room).map(e => e.id)])
 
@@ -322,6 +382,7 @@ export class ChunkStream {
     this.terrain.clear()
     this.visited.clear()
     this.slotIds.clear()
+    this.idSlots.clear()
     this.dormant.clear()
     this.byChunk.clear()
     this.detectionLimit = undefined

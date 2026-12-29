@@ -93,6 +93,8 @@ Latest verified milestone: M16, released from `overhaul/physical-energy` to `mai
 
 ## Working method
 
+Phase 3 finalization is tracked in [the sandbox Phase 3 record](docs/skydive/PHASE-3.md). The independent recovery baseline is `611f7f3`. M0–M8 improvements pass 452 unit/integration cases, both builds, 31 original browser cases and nine sandbox browser cases. M9 final performance measurement and M10 delivery report remain.
+
 - Inspect relevant files only and reuse existing utilities. Avoid speculative features, unrelated refactoring, redundant tools and unnecessary agents.
 - Implement first, run targeted tests, then full unit/browser regression and production build. Commit independently working milestones and update this file after verification.
 - Keep summaries concise. Detailed prior results remain in [checkpoint history](docs/implementation-progress.md), with acceptance criteria in the [milestone plan](docs/implementation-plan.md).

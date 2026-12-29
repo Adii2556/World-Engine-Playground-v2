@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
 async function launch(page: Page) {
   await page.goto('/')
@@ -146,4 +147,107 @@ test('saved quick-cast slots survive reload, reject invalid code, and protect un
   await expect(slot1).toHaveValue('')
   await expect(slot2).toHaveValue(invalidId)
   await expect(page.locator('#equipped-name')).toHaveText('Lift & push')
+})
+
+test('saves committed effects during an active cast and reloads without replaying instructions', async ({ page }) => {
+  await launch(page)
+  await openEditor(page)
+  await page.getByText('World & controls', { exact: true }).click()
+  await setSource(page, 'T=Create(Ground, Mass=1, Name="Saved mid-cast", Position=(4,3,2))\nwhile true { n=1 }')
+  // Save from the running frame that first publishes the committed operation.
+  await page.evaluate(() => {
+    const log = document.querySelector('#log')!
+    const observer = new MutationObserver(() => {
+      if (!log.textContent?.includes('Create') || document.querySelector('#cast-status')?.getAttribute('data-state') !== 'running') return
+      observer.disconnect()
+      document.querySelector<HTMLButtonElement>('#save-world')!.click()
+    })
+    observer.observe(log, { childList: true, subtree: true })
+  })
+  await page.getByRole('button', { name: 'Cast spell', exact: true }).click()
+  await expect(page.locator('#world-save-state')).toHaveText('Saved locally')
+  await page.reload()
+  await expect(page.locator('#status')).toHaveAttribute('data-result', 'pass')
+  await expect(page.locator('#cast-status')).toHaveAttribute('data-state', 'idle')
+  await openEditor(page)
+  await setSource(page, 'Print(Count(Observe.Search(Name="Saved mid-cast")))')
+  await page.getByRole('button', { name: 'Cast spell', exact: true }).click()
+  await expect(page.locator('#cast-status')).toHaveAttribute('data-state', 'finished')
+  await expect(page.locator('#log')).toContainText('output: 1')
+})
+
+test('retains corrupt world data until the player explicitly replaces it', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('corrupt-fixture')) {
+      localStorage.setItem('wep-sandbox-world-v1', '{unreadable')
+      sessionStorage.setItem('corrupt-fixture', 'yes')
+    }
+  })
+  await launch(page)
+  await expect(page.locator('#world-save-state')).toHaveText('Previous save unavailable')
+  await openEditor(page)
+  await page.getByText('World & controls', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Download previous save' })).toBeVisible()
+  page.once('dialog', dialog => dialog.dismiss())
+  await page.getByRole('button', { name: 'Save world now' }).click()
+  expect(await page.evaluate(() => localStorage.getItem('wep-sandbox-world-v1'))).toBe('{unreadable')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Save world now' }).click()
+  await expect(page.locator('#world-save-state')).toHaveText('Saved locally')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('wep-sandbox-world-v1')!).version)).toBe(2)
+  await expect(page.getByRole('button', { name: 'Download previous save' })).toBeHidden()
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'wep-sandbox-world-v1') throw new DOMException('Quota exceeded', 'QuotaExceededError')
+      return original.call(this, key, value)
+    }
+    window.addEventListener('restore-test-storage', () => { Storage.prototype.setItem = original }, { once: true })
+  })
+  const before = await page.evaluate(() => localStorage.getItem('wep-sandbox-world-v1'))
+  await page.getByRole('button', { name: 'Save world now' }).click()
+  await expect(page.locator('#world-save-state')).toContainText('Save failed')
+  expect(await page.evaluate(() => localStorage.getItem('wep-sandbox-world-v1'))).toBe(before)
+  await page.evaluate(() => window.dispatchEvent(new Event('restore-test-storage')))
+  await page.getByRole('button', { name: 'Save world now' }).click()
+  await expect(page.locator('#world-save-state')).toHaveText('Saved locally')
+})
+
+test('imports and exports a desktop WEP spell and round-trips a world through reset', async ({ page }) => {
+  await launch(page)
+  await openEditor(page)
+  const source = 'Create(Air, Mass=0.1, Name="Imported effect", Position=(4,4,3))'
+  const input = page.locator('section[aria-label="Spell management"] input[type=file]')
+  await input.setInputFiles({ name: 'wep-example.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ version: 2, kind: 'spell', id: 'desktop-example', name: 'Imported example', source })) })
+  await expect(page.getByLabel('Spell name')).toHaveValue('Imported example')
+  await expect(page.getByLabel('Spell source', { exact: true })).toHaveText(source)
+  const [spellFile] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Export spell' }).click(),
+  ])
+  expect(JSON.parse(await readFile((await spellFile.path())!, 'utf8'))).toMatchObject({ version: 2, kind: 'spell', name: 'Imported example', source })
+  await page.getByRole('button', { name: 'Equip saved spell' }).click()
+  await page.getByRole('button', { name: 'Cast spell', exact: true }).click()
+  await expect(page.locator('#cast-status')).toHaveAttribute('data-state', 'finished')
+  await page.getByText('World & controls', { exact: true }).click()
+  const [worldFile] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Download world', exact: true }).click(),
+  ])
+  const raw = await readFile((await worldFile.path())!)
+  const snapshot = JSON.parse(raw.toString())
+  expect(Object.values(snapshot.world.entities).some((e: any) => e.Name === 'Imported effect')).toBe(true)
+  page.once('dialog', dialog => dialog.accept())
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Reset world' }).click()])
+  await expect(page.locator('#status')).toHaveAttribute('data-result', 'pass')
+  await expect(page.locator('#equipped-name')).toHaveText('Imported example')
+  await openEditor(page)
+  await page.getByText('World & controls', { exact: true }).click()
+  page.once('dialog', dialog => dialog.accept())
+  await Promise.all([page.waitForEvent('load'), page.locator('#world-file').setInputFiles({ name: 'world.json', mimeType: 'application/json', buffer: raw })])
+  await expect(page.locator('#status')).toHaveAttribute('data-result', 'pass')
+  await openEditor(page)
+  await setSource(page, 'Print(Count(Observe.Search(Name="Imported effect")))')
+  await page.getByRole('button', { name: 'Cast spell', exact: true }).click()
+  await expect(page.locator('#cast-status')).toHaveAttribute('data-state', 'finished')
+  await expect(page.locator('#log')).toContainText('output: 1')
 })

@@ -1,4 +1,4 @@
-import { distance, finite, point, type Vec, type World } from './model'
+import { distance, finite, point, type Entity, type Vec, type World } from './model'
 import { prepareRecovery } from '../engine/energy'
 import { addWithRemainder } from './units'
 import { defaultSettings, type Settings } from '../engine/costs'
@@ -10,6 +10,8 @@ export type ExternalPhysics = {
   step: (elapsed: number) => void
   /** Reconcile removals or supply changes before another physical step. */
   onSupplyLoss?: (loss: SupplyLoss) => void
+  /** Observe a completed clock segment after balance and supply changes commit. */
+  afterSegment?: () => void
 }
 export function advance(
   w: World,
@@ -58,6 +60,7 @@ export function advance(
       losses.push(plan.loss)
       externalPhysics?.onSupplyLoss?.(plan.loss)
     }
+    externalPhysics?.afterSegment?.()
     // Finish simultaneous contacts in stable pair order, including at the requested end time.
     for (let simultaneous = 0; hit; simultaneous++) {
       if (simultaneous >= 512 || impacts >= 10_000) throw Error('Collision solver event limit reached.')
@@ -75,6 +78,20 @@ export function advance(
   return losses
 }
 
+/** Share the laboratory's sampled endpoint rule with external physics hosts. */
+export function portalDestination(w: World, e: Entity, position: Vec): Vec {
+  if (e.isolated || distance(position, e.Position) === 0) return position
+  for (const l of w.links) {
+    if (e.Identity === l.a || e.Identity === l.b) continue
+    const ends = [w.entities[l.a], w.entities[l.b]]
+    if (ends.some(a => !a || a.isolated)) continue
+    const entry = ends.findIndex(a => distance(a.Position, position) <= 0.75 && distance(a.Position, e.Position) > 0.75)
+    if (entry >= 0) return point(ends[1 - entry].Position, point(position, ends[entry].Position, (a, b) => a - b),
+      (a, b) => finite(a + b, 'Portal exit position'))
+  }
+  return position
+}
+
 function move(w: World, dt: number) {
   const moves = new Map<string, { pos: Vec; velocity: Vec }>()
   for (const e of Object.values(w.entities)) {
@@ -82,32 +99,13 @@ function move(w: World, dt: number) {
     const velocity = point(e.Velocity, e.Acceleration, (v, a) =>
       finite(v + a * t, 'Velocity'),
     )
-    let pos = e.Position.map((x, i) =>
+    const pos = e.Position.map((x, i) =>
       finite(
         x + (e.Velocity[i] * t + 0.5 * e.Acceleration[i] * t * t) * e.scale,
         'Position',
       ),
     ) as Vec
-    if (!e.isolated && distance(pos, e.Position) > 0)
-      for (const l of w.links) {
-        if (e.Identity === l.a || e.Identity === l.b) continue
-        const ends = [w.entities[l.a], w.entities[l.b]]
-        if (ends.some((a) => !a || a.isolated)) continue
-        const entry = ends.findIndex(
-          (a) =>
-            distance(a.Position, pos) <= 0.75 &&
-            distance(a.Position, e.Position) > 0.75,
-        )
-        if (entry >= 0) {
-          pos = point(
-            ends[1 - entry].Position,
-            point(pos, ends[entry].Position, (a, b) => a - b),
-            (a, b) => finite(a + b, 'Portal exit position'),
-          )
-          break
-        }
-      }
-    moves.set(e.Identity, { pos, velocity })
+    moves.set(e.Identity, { pos: portalDestination(w, e, pos), velocity })
   }
   for (const [id, m] of moves) {
     w.entities[id].Position = m.pos
