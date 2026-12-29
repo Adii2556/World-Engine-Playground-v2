@@ -64,3 +64,11 @@ Skydive had integrated the interrupted chunk module and archive, but fresh world
 Streaming now runs after Rapier steps and committed WEP operations, including supply loss. Active machine references remain pinned until their casts finish. Three renders one ground tile per loaded collider with shared geometry and material, and recycles tiles on travel. Snapshot loading validates the slot history, active/dormant identity uniqueness and complete WEP state before attaching bodies. The editor shows the current complete detection radius; omitting Radius searches the resident registry.
 
 All seven recovered chunk tests and four new host tests passed. The host tests cover 2,560 fixed Rapier ticks across positive and negative chunk boundaries, moved and destroyed identities, offscreen stabilization and release, live-cast pinning, invalid archives, and matching WEP/body/collider/mesh counts. Archived independent bodies retain their last synchronized state until loaded again; archive storage continues to grow with exploration.
+
+## Recovery verification — spell management
+
+The spell library and its eleven unit tests were already included in `1c8de56`. Kept the existing versioned localStorage schema, separate from the original WEP workspace, with up to 20 custom spells and four slots. The module owns saved source and draft management. The host continues to use the real WEP compiler and Machine for every cast.
+
+Corrected the remaining host feedback gap: unassigned and busy quick-cast errors now appear in the visible cast HUD, which also displays the four slot assignments. Draft casts use the same guarded dispatcher as equipped and slot casts. The host shares the library's focused-input check for gameplay shortcuts.
+
+The new browser regression verifies saving invalid source, reload persistence, slot assignment, canceled and accepted unsaved-draft switches, suppressed typing shortcuts, visible empty-slot feedback, actual compile rejection, a successful slot cast and deletion clearing the equipped and assigned references. The final recovery run passed 435 unit/integration tests, both production builds, all 31 original WEP browser cases and all six sandbox browser cases.

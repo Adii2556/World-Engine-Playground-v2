@@ -89,6 +89,8 @@ Latest verified milestone: M16, released from `overhaul/physical-energy` to `mai
 - Completed chunk integration recovery. Removed the overlapping legacy arena population from fresh streamed worlds, synchronized streaming with the Rapier/WEP lifecycle, matched ground meshes to colliders, and validated snapshot slot and entity identities. All seven chunk unit tests and four new live-host tests passed, including 2,560 walking ticks across signed coordinates. See [sandbox handover](docs/skydive/HANDOVER.md#recovery-verification--chunk-streaming).
 - The combined recovery Vitest run passed 435 tests across 37 files. Both production builds passed, all 31 original WEP browser tests passed and all five sandbox browser tests passed. Further activity on this branch is tracked in the [sandbox handover](docs/skydive/HANDOVER.md).
 
+- Verified the previously integrated spell library and corrected field feedback for empty and busy quick-cast slots. The four assignments are visible in the HUD, draft and field casts share the guarded dispatcher, and gameplay checks focused input. The new browser regression brings the sandbox browser suite to six passing cases. Re-ran all 435 automated tests, both builds and all 31 original WEP browser cases. See [spell management recovery](docs/skydive/HANDOVER.md#recovery-verification--spell-management).
+
 ## Working method
 
 - Inspect relevant files only and reuse existing utilities. Avoid speculative features, unrelated refactoring, redundant tools and unnecessary agents.

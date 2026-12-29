@@ -6,7 +6,7 @@ import { spells } from '../../src/scenarios/library'
 import { MAX_SOURCE_LENGTH, SandboxWorld, type Controls } from './game-world'
 import { GameScene } from './game-scene'
 import { SoundBank } from './sound-bank'
-import { mountSpellLibrary, type MountedSpellLibrary } from './spell-library'
+import { isSpellInputFocused, mountSpellLibrary, type MountedSpellLibrary, type SpellRecord } from './spell-library'
 import './spell-library.css'
 import './style.css'
 
@@ -25,7 +25,6 @@ const log = el('log')
 const message = el('editor-message')
 const castStatus = el('cast-status')
 
-interface SpellRecord { id: string; name: string; source: string }
 const examples: SpellRecord[] = [
   {
     id: 'example-lift', name: 'Lift & push',
@@ -269,10 +268,14 @@ async function initialize() {
   spellbook = mountSpellLibrary({
     examples, select: spellSelect, name: spellName, saveButton: el<HTMLButtonElement>('save'),
     controls: libraryControls, equippedName: el('equipped-name'), maxSourceLength: MAX_SOURCE_LENGTH,
+    quickCastHUD: castStatus.parentElement!,
     editor: { getSource: currentSource, open: (id, source) => { editor.open(id, source); editor.diagnostic(); setMessage('') } },
     cast: startCast, isCasting: () => !!activation?.active,
     canQuickCast: () => !!locked() && !!panel.hidden,
-    message: (text, error, field) => { if (field) status.textContent = text; else setMessage(text, error) },
+    message: (text, error, field) => {
+      setMessage(text, error)
+      if (field) setStatus(text, activation?.active ? 'running' : error ? 'failed' : 'idle')
+    },
   })
   enter.addEventListener('click', () => void requestLook(), { signal })
   canvas.addEventListener('click', () => void requestLook(), { signal })
@@ -280,7 +283,7 @@ async function initialize() {
   el('close-editor').addEventListener('click', closeEditor, { signal })
   el('resume').addEventListener('click', () => { closeEditor(); void requestLook() }, { signal })
   compileButton.addEventListener('click', compileDraft, { signal })
-  castButton.addEventListener('click', () => startCast(currentSource(), spellName.value || 'Untitled'), { signal })
+  castButton.addEventListener('click', () => spellbook?.castDraft(), { signal })
   interruptButton.addEventListener('click', interrupt, { signal })
   document.addEventListener('pointerlockchange', syncPointer, { signal })
   document.addEventListener('pointerlockerror', () => { status.textContent = 'Mouse capture is unavailable. Click Enter field to retry.' }, { signal })
@@ -295,8 +298,7 @@ async function initialize() {
       if (event.code === 'Escape') { event.preventDefault(); closeEditor() }
       return
     }
-    const target = event.target as HTMLElement | null
-    if (target?.matches('input, textarea, select') || target?.isContentEditable) return
+    if (isSpellInputFocused(event)) return
     if (event.code === 'KeyE' && !event.repeat) { event.preventDefault(); openEditor(); return }
     if (!locked()) return
     if (event.code === 'KeyM' && !event.repeat) { sound.muted = !sound.muted; status.textContent = sound.muted ? 'Sound muted' : 'Sound on'; return }
