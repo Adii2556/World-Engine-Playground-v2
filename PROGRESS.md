@@ -76,6 +76,18 @@ Latest verified milestone: M16, released from `overhaul/physical-energy` to `mai
 - Portal span and persistent-effect upkeep are calibrated at casting. Moving anchors can change the effective travel span; portals retain sampled endpoint entry and have no per-traversal fee. Separate voluntary release commands for portals and isolation and physically complete spacetime mechanics remain outside the overhaul. Numerical results use bounded floating-point precision and the calibrated coefficients remain experimental.
 - Final benchmarks measure single-run desktop Chromium workloads. Other browser engines, physical mobile devices and larger moving/impact-heavy scenes remain unmeasured. Browser activation stacks stay session-local. The existing HTTP workspace mirror has no automatic read-back or authenticated synchronization.
 
+## 3D sandbox bridge recovery
+
+- Reviewed the original preparation/P0 conversation, the four interrupted subsystem conversations and the current branch. The playable P0, spell library, bridge edge suite, and local assets were already delivered in Skydive's checkpoint. The standalone nonsolid helper was superseded by integrated Water. Chunk streaming and particles were present but still had host-integration gaps requiring the recovery changes.
+
+- Verified the unchanged `water_creation` library spell through the integrated streamed sandbox and Three mesh lifecycle. The interrupted standalone helper was superseded by Skydive's existing cohesive Water parcel. Added a prepared-action phase guard for ice and vapor creation, seven regression cases, and documented the retained proxy limitations in the [sandbox handover](docs/skydive/HANDOVER.md#recovery-verification--water-representation).
+
+- Recovered the committed particle pool and completed its host event wiring. Successful operation and supply-loss positions are captured before bodies can disappear or stream out. Rapier contact-start events with solver impulses provide impact positions. Ten focused FX and host-event tests passed. See [sandbox handover](docs/skydive/HANDOVER.md#recovery-verification--magic-particles).
+
+- Skydive's checkpoint `1c8de56` included the previously interrupted 24-case bridge edge suite and fixed stale Rapier-to-WEP state by synchronizing before each instruction. Its bounded transform and structural-load support superseded the original rejection fixtures for those operations; the dedicated integration suite covers their successful and rejected cases.
+- Ran 55 focused bridge and external-clock tests. All passed, including five new cases for streamed coordinate limits. Reproduced and corrected a host exception after an otherwise paid creation at `Position=(Pow(10,20),0,3)`. The new prepared-action guard rejects unrepresentable streamed coordinates before mutation/payment, with the supported limit recorded in [WEP integration](docs/skydive/WEP-INTEGRATION.md#references-and-risks).
+- The combined recovery Vitest run passed 435 tests across 37 files. Both production builds passed, all 31 original WEP browser tests passed and all five sandbox browser tests passed. Further activity on this branch is tracked in the [sandbox handover](docs/skydive/HANDOVER.md).
+
 ## Working method
 
 - Inspect relevant files only and reuse existing utilities. Avoid speculative features, unrelated refactoring, redundant tools and unnecessary agents.

@@ -57,6 +57,7 @@ async function initialize() {
   try { const saved = localStorage.getItem(worldKey); game = saved ? new SandboxWorld(true, JSON.parse(saved)) : new SandboxWorld() } catch (error) { console.warn('World restore failed', error); saveEnabled = false; game = new SandboxWorld();}
   el('world-save-state').textContent = saveEnabled ? 'Auto-save on' : 'Save unavailable';
   const scene = new GameScene(el('scene'), game)
+  const emitMagicFx = scene.emitMagicFx.bind(scene)
   const sound = new SoundBank()
   let lastSound = -Infinity
   const canvas = scene.renderer.domElement
@@ -174,10 +175,6 @@ async function initialize() {
           sound.play(op === 'Create' ? 'create' : op === 'Destroy' ? 'destroy' : 'cast', 0.25)
           lastSound = performance.now()
         }
-        if (entry.kind === 'operation' && entry.details?.target &&
-          (op === 'Create' || op === 'Modify.Move' || op === 'Modify.ApplyForce' || op === 'Modify' || op === 'Modify.Rotate')) {
-          scene.pulse(entry.details.target, op === 'Create' ? 'create' : 'cast')
-        }
       }
       seenLog = newest
       const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20
@@ -219,6 +216,7 @@ async function initialize() {
     el('upkeep-value').textContent = `Upkeep paid ${((game.world.stabilizationPaid?.[game.playerId] ?? 0) + (game.world.reinforcementPaid?.[game.playerId] ?? 0) + (game.world.spacetimePaid?.[game.playerId] ?? 0)).toFixed(2)} ME`
     el('world-time').textContent = `${game.world.time.toFixed(1)} s`
     el('body-count').textContent = `${game.bindings.size - 1} rocks`
+    if (game.stream) el('detection-limit').textContent = `Radius limit < ${Math.floor(game.stream.detectionRadius * 10) / 10} m. With Radius omitted, only resident entities are searched.`
     const target = scene.aimedEntity()
     el('reticle').classList.toggle('target', !!target)
     el('aim-label').textContent = target ? `${target.Name} · ${target.Identity}` : ''
@@ -245,12 +243,11 @@ async function initialize() {
         jump = false
         accumulator -= 1 / 60
       }
-      game.streamAround(activation)
       if (activation?.active) {
         game.slice(activation)
-        game.streamAround(activation)
         displayCast()
       }
+      game.drainMagicFx(emitMagicFx)
       scene.render(dt)
       renderHUD(now)
       frameId = requestAnimationFrame(frame)

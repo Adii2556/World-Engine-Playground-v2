@@ -34,3 +34,25 @@ Final regression: `npm test` 35 files, 415 passed; `npm run sandbox:build` and `
 Post-checkpoint browser: Ground creation plus TransferEnergy spent 4.226 ME; cumulative upkeep climbed from 5.14 to 10.68 ME as balance fell. TransferEnergy(0) and ReleaseStabilization removed the test object for 1.088 ME.
 Deferred: permanent stabilization and reconstruction, fluid behavior, collision-driven structural failure and many WEP operations. Unsupported operations are rejected before mutation and payment.
 Latest Edge console at all levels showed Vite connect messages and one 119 ms requestAnimationFrame violation; no visible runtime errors. Issues listed four form-field id/name warnings. The earlier favicon 404 was observed on a prior reload.
+
+## Recovery verification — magic particles
+
+The interrupted particle task was already incorporated in `1c8de56`. `MagicFx` uses one instanced mesh, 128 reusable particle slots and four short, differently colored visual bursts. Its six original pool tests passed, including saturation, recycling and GPU resource disposal.
+
+The initial integration emitted create and cast particles from sliced operation logs. Recovery now captures event positions at the successful WEP/Rapier reconciliation, including the last physical position of released or destroyed matter and material removed by loss of stabilization. Rapier collision starts with a positive solver impulse supply the impact position. Up to 32 pending events are held until `main.ts` drains them to `GameScene.emitMagicFx` before rendering. The particle pool and existing ring cue remain separately bounded.
+
+Ten focused tests passed, including actual WEP creation, movement, release in one cast, failed creation without a visual event, clock-driven loss, queue saturation without lost world mutations, and a real Rapier impact without repeated resting-contact cues. These cues are cosmetic. Structural impact damage remains deferred.
+
+## Recovery verification — Water representation
+
+The interrupted standalone nonsolid visual helper is superseded by Skydive's integrated Water parcel. `SandboxWorld` uses the prepared WEP entity and Rapier body mass/shape, `GameScene.sync()` supplies the translucent Water mesh keyed by WEP identity, and the existing clock handles supplier charging and release. The geometry is rebuilt on paid transforms and disposed on replacement or removal. The shared Water material is disposed with the scene.
+
+The recovery tests execute the unchanged `water_creation` library source, compare its fee with an independent WEP `Machine`, verify the 2 kg parcel and 0.002 m³ volume, then exercise a paid transform, upkeep and release through the existing mesh lifecycle. The renderer and texture loading are stubbed for this Node test; the Three scene, geometry, materials, WEP and Rapier are real. Seven targeted cases and both TypeScript configurations passed.
+
+Corrected one gap: `SandboxWorld.validateAction()` now rejects ice and vapor creation before charging, using the active Water material's configured melting/boiling boundaries. The melting point belongs to the liquid phase and the boiling point belongs to the warmer phase, following WEP's transition convention. Air, Fire, Energy, thermal modification, and plane-shaped matter remain deferred. The supported Water parcel is a cohesive rigid approximation with gravity and contacts; fluid flow and phase-specific visuals remain deferred.
+
+## Recovery verification — bridge transactions
+
+The interrupted bridge suite was already incorporated in `1c8de56`. All 24 recovered cases passed, including rejected-operation snapshots, exact consecutive impulses/moves, paused casts, reserve/output failures and real collider/upkeep removal. Skydive had fixed the originally reproduced stale-body observation by mirroring Rapier before each instruction.
+
+Additional testing reproduced a paid streamed creation throwing in `ChunkStream.update()` after committing at `Position=(Pow(10,20),0,3)`. Prepared spell positions are now checked against the streamed horizontal coordinate limit of ±65,536 m before WEP prepares payment, bounding single-precision spacing below 1 cm and keeping chunk coordinates valid. Four rejection cases and a successful boundary creation were added. The focused bridge/clock run passed all 55 tests, including 29 edge cases.

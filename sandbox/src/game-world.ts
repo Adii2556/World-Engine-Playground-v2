@@ -8,10 +8,10 @@ import { Machine } from '../../src/engine/runtime'
 import type { Action, Args } from '../../src/engine/native'
 import { defaultSettings } from '../../src/engine/costs'
 import { scenario } from '../../src/scenarios/library'
-import { defaultBody } from '../../src/world/geometry'
-import { add, entity, type Entity, type Geometry, type Vec } from '../../src/world/model'
+import { entity, type Entity, type Geometry, type Vec } from '../../src/world/model'
 import { advance } from '../../src/world/simulation'
 import type { SupplyLoss } from '../../src/world/stabilization'
+import type { MagicFxKind, MagicFxPosition } from './magic-fx'
 
 export const FIELD_HALF = 32
 export const PLAYER_RADIUS = 0.32
@@ -22,6 +22,10 @@ export const MAX_SOURCE_LENGTH = 16_000
 export const CAST_BUDGET = 20_000
 const MAX_SPELL_SPEED = 35
 const MAX_SPELL_HEIGHT = 20
+// Keep single-precision position resolution below 1 cm for the smallest
+// supported colliders, as well as keeping terrain chunk indices representable.
+const MAX_STREAM_SPELL_COORDINATE = 2 ** 16
+const MAX_PENDING_FX = 32
 
 // WEP is Z-up; Three and Rapier are Y-up with forward along -Z.
 export const to3 = ([x, y, z]: Vec) => ({ x, y: z, z: -y })
@@ -69,13 +73,6 @@ function colliderFor(geometry: Geometry) {
   }
 }
 
-function seededRandom(seed: number) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-}
-
 const supportedOperations = new Set([
   'Print', 'Sphere', 'Cube', 'Cuboid', 'Cylinder', 'Cone', 'Plane',
   'Observe', 'Observe.Detect', 'Observe.Search', 'Observe.Identify', 'Observe.Scan',
@@ -94,59 +91,67 @@ export class SandboxWorld {
   readonly colliderIds = new Map<number, string>()
   readonly playerId = this.world.executor
   readonly supplyLosses: SupplyLoss[] = []
+  private readonly contactEvents = new RAPIER.EventQueue(true)
+  private readonly pendingFx: { kind: MagicFxKind; position: MagicFxPosition }[] = []
+  private readonly activeMachines = new Set<Machine>()
   private controls: Controls = idleControls
   grounded = false
   physicsSteps = 0
 
   constructor(populate = true, snapshot?: SandboxSnapshot) {
-    if (snapshot) { if (!populate || snapshot.version !== 1 || snapshot.world.executor !== this.playerId) throw Error('Incompatible sandbox snapshot.'); Object.assign(this.world, structuredClone(snapshot.world)) } else { this.world.name = 'Groundworks'; this.world.rules = structuredClone(defaultSettings); this.player.Position = [0, 0, PLAYER_BOTTOM + 0.03] }
-    const self = this.player
-    self.discipline ??= { mastery: 0.95, control: 0.95 }
-    if (!populate) {
-
-    // A static half-space also catches rocks thrown beyond the practice walls.
-    this.physics.createCollider(new RAPIER.ColliderDesc(new RAPIER.HalfSpace({ x: 0, y: 1, z: 0 })).setFriction(0.8))
-    for (const sign of [-1, 1]) {
-      this.physics.createCollider(RAPIER.ColliderDesc.cuboid(0.4, 1.5, FIELD_HALF + 0.4)
-        .setTranslation(sign * FIELD_HALF, 1.5, 0).setFriction(0.7))
-      this.physics.createCollider(RAPIER.ColliderDesc.cuboid(FIELD_HALF, 1.5, 0.4)
-        .setTranslation(0, 1.5, sign * FIELD_HALF).setFriction(0.7))
+    try {
+      if (snapshot) {
+        if (!populate || snapshot.version !== 1 || snapshot.world.executor !== this.playerId) throw Error('Incompatible sandbox snapshot.')
+        this.world = structuredClone(snapshot.world)
+      } else {
+        this.world.name = 'Groundworks'
+        this.world.rules = structuredClone(defaultSettings)
+        this.player.Position = [0, 0, PLAYER_BOTTOM + 0.03]
+      }
+      const self = this.player
+      self.discipline ??= { mastery: 0.95, control: 0.95 }
+      if (populate) {
+        this.stream = new ChunkStream(this.world, this.physics, { reserveEntities: 16, maxEntities: MAX_ENTITIES })
+        if (snapshot) this.stream.restoreArchive(snapshot.archive)
+        this.stream.update(self.Position)
+      } else {
+        // Bounded empty laboratory fixture with a single static floor.
+        this.physics.createCollider(new RAPIER.ColliderDesc(new RAPIER.HalfSpace({ x: 0, y: 1, z: 0 })).setFriction(0.8))
+        for (const sign of [-1, 1]) {
+          this.physics.createCollider(RAPIER.ColliderDesc.cuboid(0.4, 1.5, FIELD_HALF + 0.4)
+            .setTranslation(sign * FIELD_HALF, 1.5, 0).setFriction(0.7))
+          this.physics.createCollider(RAPIER.ColliderDesc.cuboid(FIELD_HALF, 1.5, 0.4)
+            .setTranslation(0, 1.5, sign * FIELD_HALF).setFriction(0.7))
+        }
+      }
+      this.reconcile()
+    } catch (error) {
+      this.dispose()
+      throw error
     }
   }
-  this.attach(self)
-        if (populate) { if (!snapshot) this.populate(); this.stream = new ChunkStream(this.world, this.physics, { reserveEntities: 16 }); if (snapshot) this.stream.restoreArchive(snapshot.archive); this.stream.update(self.Position); this.reconcile() }
+
+  private refreshStream() {
+    if (!this.stream) return
+    for (const machine of this.activeMachines) if (!machine.active) this.activeMachines.delete(machine)
+    if (this.stream.update(this.player.Position, retainedMachineIds(...this.activeMachines))) this.reconcile()
   }
-  streamAround(machine?: Machine) { if (!this.stream) return; this.readPhysics(); if (this.stream.update(this.player.Position, machine?.active ? retainedMachineIds(machine) : [])) this.reconcile() }
-  snapshot(): SandboxSnapshot { if (!this.stream) throw Error('Streaming world required.'); this.readPhysics(); return { version: 1, world: structuredClone(this.world), archive: this.stream.snapshotArchive() } }
+
+  streamAround(machine?: Machine) {
+    if (!this.stream) return
+    if (machine?.active) this.activeMachines.add(machine)
+    this.readPhysics()
+    this.refreshStream()
+  }
+
+  snapshot(): SandboxSnapshot {
+    if (!this.stream) throw Error('Streaming world required.')
+    this.streamAround()
+    return { version: 1, world: structuredClone(this.world), archive: this.stream.snapshotArchive() }
+  }
 
   get player() { return entity(this.world, this.playerId) }
   get playerBody() { return this.bindings.get(this.playerId)!.body }
-
-  private populate() {
-    const random = seededRandom(48271)
-    const rock = (name: string, x: number, y: number, geometry: Geometry) => {
-      const body = defaultBody(this.world.rules!.materials.Ground, { Geometry: geometry })
-      const size = dimensions(geometry)
-      this.attach(add(this.world, name, 'Ground', [x, y, size[2] / 2 + 0.03], undefined, body))
-    }
-    // A nearby light specimen makes all introductory example spells affordable.
-    rock('Ground sample', 0, 3, { tag: 'geometry', shape: 'Sphere', dims: { Radius: 0.21 } })
-    rock('Rock 01', -1.8, 4.8, { tag: 'geometry', shape: 'Cuboid', dims: { Length: 0.42, Width: 0.32, Height: 0.32 } })
-    rock('Rock 02', 2, 5.4, { tag: 'geometry', shape: 'Sphere', dims: { Radius: 0.32 } })
-    rock('Rock 03', 2.5, 1, { tag: 'geometry', shape: 'Cuboid', dims: { Length: 0.25, Width: 0.32, Height: 0.24 } })
-    let index = 4
-    for (let x = -24; x <= 24; x += 8) {
-      for (let y = -24; y <= 24; y += 8) {
-        const px = x + (random() - 0.5) * 4
-        const py = y + (random() - 0.5) * 4
-        if (Math.hypot(px, py) < 8 || random() < 0.16) continue
-        const geometry: Geometry = random() < 0.58
-          ? { tag: 'geometry', shape: 'Sphere', dims: { Radius: 0.12 + random() * 0.26 } }
-          : { tag: 'geometry', shape: 'Cuboid', dims: { Length: 0.22 + random() * 0.46, Width: 0.2 + random() * 0.36, Height: 0.18 + random() * 0.37 } }
-        rock(`Rock ${String(index++).padStart(2, '0')}`, px, py, geometry)
-      }
-    }
-  }
 
   private attach(e: Entity) {
     const pos = to3(e.Position), vel = to3(e.Velocity)
@@ -157,7 +162,8 @@ export class SandboxWorld {
     const body = this.physics.createRigidBody(desc)
     const collider = this.physics.createCollider(
       (isPlayer ? RAPIER.ColliderDesc.capsule(PLAYER_HALF_HEIGHT, PLAYER_RADIUS) : colliderFor(e.Geometry))
-        .setMass(e.Mass).setFriction(isPlayer ? 0.15 : 0.65).setRestitution(0), body,
+        .setMass(e.Mass).setFriction(isPlayer ? 0.15 : 0.65).setRestitution(0)
+        .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), body,
     )
     const binding: Binding = { body, collider, position: [...e.Position] as Vec, velocity: [...e.Velocity] as Vec, angle: e.Angle, geometryKey: JSON.stringify(e.Geometry), mass: e.Mass }
     this.bindings.set(e.Identity, binding)
@@ -190,7 +196,8 @@ export class SandboxWorld {
       if (id !== this.playerId && (geometryKey !== binding.geometryKey || e.Mass !== binding.mass)) {
         this.colliderIds.delete(binding.collider.handle)
         this.physics.removeCollider(binding.collider, true)
-        binding.collider = this.physics.createCollider(colliderFor(e.Geometry).setMass(e.Mass).setFriction(0.65).setRestitution(0), binding.body)
+        binding.collider = this.physics.createCollider(colliderFor(e.Geometry).setMass(e.Mass).setFriction(0.65).setRestitution(0)
+          .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), binding.body)
         binding.body.recomputeMassPropertiesFromColliders()
         this.colliderIds.set(binding.collider.handle, id)
         binding.geometryKey = geometryKey
@@ -233,6 +240,37 @@ export class SandboxWorld {
     return false
   }
 
+  private queueMagicFx(kind: MagicFxKind, position: MagicFxPosition | undefined) {
+    if (position && this.pendingFx.length < MAX_PENDING_FX) this.pendingFx.push({ kind, position })
+  }
+
+  /** Deliver captured cosmetic events outside physics and spell transactions. */
+  drainMagicFx(emit: (kind: MagicFxKind, position: MagicFxPosition) => void) {
+    try {
+      for (let i = 0; i < this.pendingFx.length; i++) {
+        const event = this.pendingFx[i]
+        emit(event.kind, event.position)
+      }
+    } finally { this.pendingFx.length = 0 }
+  }
+
+  private readonly onCollision = (first: number, second: number, started: boolean) => {
+    if (!started || this.pendingFx.length >= MAX_PENDING_FX) return
+    const a = this.physics.getCollider(first), b = this.physics.getCollider(second)
+    if (!a || !b) return
+    let position: MagicFxPosition | undefined
+    this.physics.contactPair(a, b, manifold => {
+      if (position || manifold.numSolverContacts() === 0) return
+      // Only real contact starts with a solver impulse qualify as impacts.
+      for (let i = 0; i < manifold.numContacts(); i++) {
+        if (manifold.contactImpulse(i) <= 0) continue
+        position = manifold.solverContactPoint(0) ?? undefined
+        break
+      }
+    })
+    this.queueMagicFx('impact', position)
+  }
+
   private physicalStep(elapsed: number) {
     const player = this.playerBody
     const current = player.linvel()
@@ -250,9 +288,11 @@ export class SandboxWorld {
     if (velocity.x !== current.x || velocity.y !== current.y || velocity.z !== current.z) player.setLinvel(velocity, true)
     this.controls.jump = false
     this.physics.timestep = elapsed
-    this.physics.step()
+    this.physics.step(this.contactEvents)
     this.physicsSteps++
     this.readPhysics()
+    this.contactEvents.drainCollisionEvents(this.onCollision)
+    this.refreshStream()
   }
 
   step(dt: number, controls: Controls = idleControls) {
@@ -260,7 +300,10 @@ export class SandboxWorld {
     return advance(this.world, dt, this.world.rules, undefined, {
       step: elapsed => this.physicalStep(elapsed),
       onSupplyLoss: loss => {
+        const position = !this.world.entities[loss.target] ? this.bindings.get(loss.target)?.body.translation() : undefined
         this.reconcile()
+        this.queueMagicFx('release', position)
+        this.refreshStream()
         this.supplyLosses.push(loss)
         if (this.supplyLosses.length > 40) this.supplyLosses.shift()
       },
@@ -268,7 +311,7 @@ export class SandboxWorld {
   }
 
   private beforeNative(name: string, args: Args) {
-    if (this.stream && (name === 'Observe.Search' || name === 'Observe.Detect')) { if (typeof args.Radius !== 'number') throw Error('Streamed detection requires an explicit Radius.'); this.stream.assertDetectionRadius(args.Radius) }
+    if (this.stream && (name === 'Observe.Search' || name === 'Observe.Detect')) this.stream.assertDetectionRadius(args.Radius)
     if (!supportedOperations.has(name)) throw Error(`${name} is not supported in the 3D sandbox yet.`)
     if (name === 'Modify' && !editableProperties.has(args.Property.field)) {
       throw Error(`Modify(${args.Property.field}) is not supported in the 3D sandbox yet.`)
@@ -292,6 +335,14 @@ export class SandboxWorld {
     if (!e) return
     const creating = name === 'Create'
     const field = name === 'Modify' ? args.Property.field : undefined
+    if (creating && e.Material === 'Water') {
+      const material = (this.world.rules ?? defaultSettings).materials.Water
+      if (material.State !== 'liquid' ||
+          material.MeltingPointC !== undefined && e.Temperature < material.MeltingPointC ||
+          material.BoilingPointC !== undefined && e.Temperature >= material.BoilingPointC) {
+        throw Error('The sandbox supports only liquid Water; ice and vapor representations are deferred.')
+      }
+    }
     if (creating || name === 'Modify.Transform') {
       const size = dimensions(e.Geometry)
       if (e.kind !== 'matter' || e.Mass < 0.001 || e.Mass > 1000 || size.some(v => v < 0.04 || v > 2)) {
@@ -302,6 +353,9 @@ export class SandboxWorld {
     if (creating || name === 'Modify.Transform' || name === 'Modify.Move' || field === 'Position') {
       const half = e.Identity === this.playerId ? PLAYER_BOTTOM : dimensions(e.Geometry)[2] / 2
       const [x, y, z] = e.Position
+      if (this.stream && (Math.abs(x) > MAX_STREAM_SPELL_COORDINATE || Math.abs(y) > MAX_STREAM_SPELL_COORDINATE)) {
+        throw Error('Target position is outside the numeric range supported by streamed terrain (±65,536 m).')
+      }
       if ((!this.stream && (Math.abs(x) > FIELD_HALF - 1.5 || Math.abs(y) > FIELD_HALF - 1.5)) || z < half - 0.02 || z > MAX_SPELL_HEIGHT) {
         throw Error('Target position is outside the sandbox field or would place the body below ground.')
       }
@@ -325,10 +379,26 @@ export class SandboxWorld {
   }
 
   stepMachine(machine: Machine) {
+    if (this.stream && machine.active) this.activeMachines.add(machine)
     this.readPhysics()
     const completed = machine.completed
     machine.step()
-    if (machine.completed !== completed) { this.reconcile(); this.streamAround(machine) }
+    if (machine.completed !== completed) {
+      const entry = machine.logs.at(-1)
+      const op = entry?.kind === 'operation' ? entry.details?.operation : undefined
+      const target = entry?.details?.target
+      const removed = typeof target === 'string' && !this.world.entities[target]
+      const previous = removed ? this.bindings.get(target)?.body.translation() : undefined
+      this.reconcile()
+      if (typeof target === 'string' && typeof op === 'string') {
+        const position = previous ?? this.bindings.get(target)?.body.translation()
+        if (op === 'Create') this.queueMagicFx('create', position)
+        else if (removed || op === 'Destroy' || op === 'Modify.ReleaseStabilization') this.queueMagicFx('release', position)
+        else if (op === 'Modify' || op.startsWith('Modify.')) this.queueMagicFx('cast', position)
+      }
+      this.refreshStream()
+    }
+    else if (!machine.active) this.refreshStream()
   }
 
   /** A single activation receives at most 160 instructions or about 3 ms per frame. */
@@ -341,6 +411,9 @@ export class SandboxWorld {
 
   dispose() {
     this.stream?.dispose()
+    this.contactEvents.free()
+    this.pendingFx.length = 0
+    this.activeMachines.clear()
     this.physics.free()
     this.bindings.clear()
     this.colliderIds.clear()

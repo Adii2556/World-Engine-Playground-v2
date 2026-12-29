@@ -1,5 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import type { Machine } from '../../src/engine/runtime'
+import { validateWorld } from '../../src/playground/storage'
+import { defaultSettings } from '../../src/engine/costs'
 import { defaultBody } from '../../src/world/geometry'
 import { add, defaults, distance, removeEntity, type Entity, type Geometry, type Vec, type World } from '../../src/world/model'
 export type ChunkArchive = { seed: number; visited: string[]; slotIds: [string, string][]; dormant: Entity[] }
@@ -19,6 +21,12 @@ export type ChunkStreamOptions = {
 }
 
 export const chunkKey = ({ x, y }: ChunkCoord) => `${x},${y}`
+
+function requiresLiveEntity(e: Entity) {
+  const origin = e.provenance
+  return !!(e.Energy || e.bound || origin?.origin === 'temporary' || origin?.additions?.length ||
+    e.reinforcement || e.spacetime || e.isolated || e.scale !== 1 || e.TimeRate !== 1)
+}
 
 /** WEP is Z-up, so only the first two components determine a chunk. */
 export function chunkAt([x, y, z]: Vec): ChunkCoord {
@@ -109,7 +117,7 @@ export class ChunkStream {
     this.reserveEntities = options.reserveEntities ?? 0
     if (!Number.isSafeInteger(this.seed) || !Number.isInteger(this.radius) || this.radius < 0 || this.radius > 4 ||
         !Number.isSafeInteger(this.maxEntities) || this.maxEntities < 1) throw Error('Invalid chunk stream options.')
-        if (!Number.isSafeInteger(this.reserveEntities) || this.reserveEntities < 0 || this.reserveEntities >= this.maxEntities) throw Error('Invalid entity reserve.')
+    if (!Number.isSafeInteger(this.reserveEntities) || this.reserveEntities < 0 || this.reserveEntities >= this.maxEntities) throw Error('Invalid entity reserve.')
   }
 
   get loadedChunks(): ReadonlyMap<string, TerrainChunk> { return this.terrain }
@@ -119,13 +127,54 @@ export class ChunkStream {
   identityForSlot(key: string) { return this.slotIds.get(key) }
   /** Explicit detection radii must be strictly below this distance in metres. */
   get detectionRadius() { return this.detectionLimit ?? 0 }
-  snapshotArchive(): ChunkArchive { return structuredClone({ seed: this.seed, visited: [...this.visited], slotIds: [...this.slotIds], dormant: [...this.dormant.values()] }) }
-    restoreArchive(a: ChunkArchive) {
-      if (a.seed !== this.seed || this.visited.size || this.dormant.size) throw Error('Invalid chunk archive state.')
-        for (const key of a.visited) this.visited.add(key)
-      for (const [key, id] of a.slotIds) this.slotIds.set(key, id)
-    for (const e of a.dormant) { const key = chunkKey(chunkAt(e.Position)); const ids = this.byChunk.get(key) ?? new Set<string>(); ids.add(e.Identity); this.byChunk.set(key, ids); this.dormant.set(e.Identity, structuredClone(e)) }
+  snapshotArchive(): ChunkArchive {
+    return structuredClone({ seed: this.seed, visited: [...this.visited], slotIds: [...this.slotIds], dormant: [...this.dormant.values()] })
+  }
+
+  restoreArchive(a: ChunkArchive) {
+    if (!a || a.seed !== this.seed || this.visited.size || this.dormant.size ||
+        !Array.isArray(a.visited) || !Array.isArray(a.slotIds) || !Array.isArray(a.dormant)) throw Error('Invalid chunk archive state.')
+    const visited = new Set(a.visited)
+    if (visited.size !== a.visited.length || [...visited].some(key => {
+      if (typeof key !== 'string' || !/^-?\d+,-?\d+$/.test(key)) return true
+      const [x, y] = key.split(',').map(Number)
+      return chunkKey({ x, y }) !== key || !Number.isSafeInteger(x * CHUNK_SIZE) || !Number.isSafeInteger(y * CHUNK_SIZE)
+    })) throw Error('Invalid visited chunk coordinates.')
+    const validId = (id: string) => {
+      const n = typeof id === 'string' ? Number(id.slice(4)) : NaN
+      return Number.isSafeInteger(n) && n >= 1 && n < this.world.next && id === `ENT-${String(n).padStart(3, '0')}`
     }
+    const slots = new Map<string, string>(), generatedIds = new Set<string>()
+    for (const pair of a.slotIds) {
+      if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string') throw Error('Invalid chunk slot.')
+      const [key, id] = pair, match = /^(.+):([0-3])$/.exec(key)
+      if (!match || !visited.has(match[1]) || !validId(id) || slots.has(key) || generatedIds.has(id) || id === this.world.executor)
+        throw Error('Invalid or duplicate chunk slot identity.')
+      slots.set(key, id)
+      generatedIds.add(id)
+    }
+    if (slots.size !== visited.size * ROCKS_PER_CHUNK) throw Error('Incomplete chunk slot history.')
+    const entities = { ...this.world.entities }, archived: Entity[] = []
+    for (const e of structuredClone(a.dormant)) {
+      if (!e || !validId(e.Identity) || Object.hasOwn(entities, e.Identity) || requiresLiveEntity(e) ||
+          this.world.links.some(link => link.a === e.Identity || link.b === e.Identity))
+        throw Error('Invalid or duplicate archived entity.')
+      chunkAt(e.Position)
+      entities[e.Identity] = e
+      archived.push(e)
+    }
+    // Validate the complete saved WEP state using its own version-2 validator.
+    const checked = validateWorld({ ...this.world, entities }, defaultSettings)
+    Object.assign(this.world, { ...checked, entities: this.world.entities })
+    for (const key of visited) this.visited.add(key)
+    for (const [key, id] of slots) this.slotIds.set(key, id)
+    for (const e of archived) {
+      const key = chunkKey(chunkAt(e.Position)), ids = this.byChunk.get(key) ?? new Set<string>()
+      ids.add(e.Identity)
+      this.byChunk.set(key, ids)
+      this.dormant.set(e.Identity, e)
+    }
+  }
   private archive(e: Entity) {
     const key = chunkKey(chunkAt(e.Position))
     const ids = this.byChunk.get(key) ?? new Set<string>()
@@ -167,9 +216,7 @@ export class ChunkStream {
     pinned.add(this.world.executor)
     for (const e of Object.values(this.world.entities)) {
       const origin = e.provenance
-      const supplied = origin?.origin === 'temporary' || !!origin?.additions?.length
-      if (e.Energy || e.bound || supplied || e.reinforcement || e.spacetime || e.isolated || e.scale !== 1 || e.TimeRate !== 1)
-        pinned.add(e.Identity)
+      if (requiresLiveEntity(e)) pinned.add(e.Identity)
       if (origin?.origin === 'temporary') pinned.add(origin.supplier)
       for (const share of origin?.additions ?? []) pinned.add(share.supplier)
       if (e.reinforcement) pinned.add(e.reinforcement.supplier)

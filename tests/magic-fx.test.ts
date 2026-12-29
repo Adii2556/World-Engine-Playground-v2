@@ -1,6 +1,8 @@
 import * as THREE from 'three'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MagicFx, MAGIC_FX_CAPACITY, type MagicFxKind } from '../sandbox/src/magic-fx'
+import RAPIER from '@dimforge/rapier3d-compat'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SandboxWorld } from '../sandbox/src/game-world'
+import { MagicFx, MAGIC_FX_CAPACITY, type MagicFxKind, type MagicFxPosition } from '../sandbox/src/magic-fx'
 
 describe('MagicFx', () => {
   let scene: THREE.Scene
@@ -144,5 +146,93 @@ describe('MagicFx', () => {
     expect(fx.emit('release', origin)).toBe(0)
     fx.update(0.1)
     expect(scene.children).toEqual([unrelated])
+  })
+})
+
+describe('sandbox magic event integration', () => {
+  beforeAll(async () => { await RAPIER.init() })
+
+  function cast(game: SandboxWorld, source: string) {
+    const machine = game.createMachine(source)
+    while (machine.active) game.stepMachine(machine)
+    return machine
+  }
+
+  function events(game: SandboxWorld) {
+    const events: { kind: MagicFxKind; position: MagicFxPosition }[] = []
+    game.drainMagicFx((kind, position) => events.push({ kind, position }))
+    return events
+  }
+
+  it('captures creation, movement and release in commit order even within one cast', () => {
+    const game = new SandboxWorld(false)
+    try {
+      const denied = cast(game, 'Create(Ground, Mass=2, Position=(2,3,100))')
+      expect(denied.state).toBe('failed')
+      expect(denied.spent).toBe(0)
+      expect(events(game)).toEqual([])
+
+      const machine = cast(game, 'T = Create(Ground, Mass=2, Position=(2,3,2))\nModify.Move(T, (1,0,0))\nModify.ReleaseStabilization(T)')
+      expect(machine.state).toBe('finished')
+      expect(game.world.entities[machine.variables.get('T').id]).toBeUndefined()
+      expect(events(game)).toEqual([
+        { kind: 'create', position: { x: 2, y: 2, z: -3 } },
+        { kind: 'cast', position: { x: 3, y: 2, z: -3 } },
+        { kind: 'release', position: { x: 3, y: 2, z: -3 } },
+      ])
+      expect(events(game)).toEqual([])
+    } finally { game.dispose() }
+  })
+
+  it('captures stabilization shortage at the last physical position', () => {
+    const game = new SandboxWorld(false)
+    try {
+      const machine = cast(game, 'T = Create(Ground, Mass=2, Position=(2,3,2))')
+      expect(machine.state).toBe('finished')
+      expect(events(game)).toHaveLength(1)
+      const id = machine.variables.get('T').id
+      const position = game.bindings.get(id)!.body.translation()
+      game.player.Energy!.Current = game.player.Energy!.VitalReserve
+      game.player.Energy!.Replenishment = 0
+      delete game.player.stabilizationCarry
+      game.step(1 / 60)
+      expect(game.world.entities[id]).toBeUndefined()
+      expect(events(game).filter(e => e.kind === 'release')).toEqual([{ kind: 'release', position }])
+    } finally { game.dispose() }
+  })
+
+  it('limits undrained host events without affecting committed operations', () => {
+    const game = new SandboxWorld(false)
+    try {
+      const machine = cast(game, ['T = Create(Ground, Mass=2, Position=(2,3,2))',
+        ...Array.from({ length: 40 }, () => 'Modify.Move(T, (0.01,0,0))')].join('\n'))
+      expect(machine.state).toBe('finished')
+      expect(machine.completed).toBe(41)
+      expect(events(game)).toHaveLength(32)
+      expect(game.world.entities[machine.variables.get('T').id].Position[0]).toBeCloseTo(2.4, 4)
+      expect(cast(game, 'T = Observe.Search(Radius=10, Name="Ground").First\nModify.ReleaseStabilization(T)').state).toBe('finished')
+      expect(events(game).map(e => e.kind)).toEqual(['release'])
+    } finally { game.dispose() }
+  })
+
+  it('emits impacts at solver contact points and does not repeat resting contacts', () => {
+    const game = new SandboxWorld(false)
+    try {
+      const machine = cast(game, 'T = Create(Ground, Mass=2, Position=(2,3,2))')
+      expect(machine.state).toBe('finished')
+      events(game)
+      const impacts = []
+      for (let i = 0; i < 120; i++) {
+        game.step(1 / 60)
+        impacts.push(...events(game).filter(e => e.kind === 'impact' && Math.abs(e.position.x - 2) < 0.3))
+      }
+      expect(impacts.length).toBeGreaterThan(0)
+      expect(impacts[0].position.y).toBeCloseTo(0, 1)
+      expect(impacts[0].position.z).toBeCloseTo(-3, 1)
+      for (let i = 0; i < 60; i++) {
+        game.step(1 / 60)
+        expect(events(game).filter(e => e.kind === 'impact')).toEqual([])
+      }
+    } finally { game.dispose() }
   })
 })

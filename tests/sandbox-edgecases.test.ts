@@ -13,8 +13,8 @@ afterEach(() => {
   for (const game of games.splice(0)) game.dispose()
 })
 
-function sandbox() {
-  const game = new SandboxWorld(false)
+function sandbox(populate = false) {
+  const game = new SandboxWorld(populate)
   games.push(game)
   return game
 }
@@ -152,6 +152,35 @@ describe('sandbox native transaction boundaries', () => {
     expect(machine.spent).toBeCloseTo(control.spent, 10)
     expectVector(rock.Position, [3, 4.5, 5])
     expectVector(from3(game.bindings.get(rock.Identity)!.body.translation()), [3, 4.5, 5])
+  })
+
+  it.each([
+    'Create(Ground, Mass=1, Position=(Pow(10,20),0,3))',
+    'Create(Ground, Mass=1, Position=(0,-Pow(10,8),3))',
+    'Modify(Self.Position, (65537,0,3))',
+    'Modify.Move(Self, Forward*Pow(10,20))',
+  ])('rejects %s outside the numeric range of streamed terrain before payment', source => {
+    const game = sandbox(true)
+    const before = transactionState(game)
+    const archive = game.stream!.snapshotArchive()
+    const machine = cast(game, source)
+
+    expect(machine.state, machine.reason).toBe('failed')
+    expect(machine.reason).toMatch(/position|terrain|range/i)
+    expect(machine.spent).toBe(0)
+    expect(machine.completed).toBe(0)
+    expect(transactionState(game)).toEqual(before)
+    expect(game.stream!.snapshotArchive()).toEqual(archive)
+  })
+
+  it('keeps the last supported streamed coordinates usable by a paid spell', () => {
+    const game = sandbox(true)
+    const machine = cast(game, 'T = Create(Ground, Mass=1, Position=(65536,-65536,3))')
+    expect(machine.state, machine.reason).toBe('finished')
+    expect(machine.spent).toBeGreaterThan(0)
+    const id = machine.variables.get('T').id
+    expectVector(game.world.entities[id].Position, [65536, -65536, 3])
+    expectVector(from3(game.bindings.get(id)!.body.translation()), [65536, -65536, 3])
   })
 })
 

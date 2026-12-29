@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import type { Entity } from '../../src/world/model'
 import { FIELD_HALF, SandboxWorld } from './game-world'
-import { MagicFx, type MagicFxKind } from './magic-fx'
+import { CHUNK_SIZE } from './chunk-stream'
+import { MagicFx, type MagicFxKind, type MagicFxPosition } from './magic-fx'
 
 type Pulse = { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; age: number }
 
@@ -13,6 +14,10 @@ export class GameScene {
   private readonly fx = new MagicFx(this.scene)
   readonly camera = new THREE.PerspectiveCamera(73, 1, 0.06, 130)
   readonly meshes = new Map<string, THREE.Mesh>()
+  readonly terrainMeshes = new Map<string, THREE.Mesh>()
+  private readonly terrainGeometry?: THREE.PlaneGeometry
+  private readonly terrainMaterial?: THREE.MeshStandardMaterial
+  private readonly sun = new THREE.DirectionalLight('#fff5d8', 2.2)
   private readonly rockMaterials: THREE.MeshStandardMaterial[]
   private readonly temporaryMaterial: THREE.MeshStandardMaterial
   private readonly waterMaterial = new THREE.MeshStandardMaterial({ color: 0x3dbedb, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.75 })
@@ -30,15 +35,15 @@ export class GameScene {
     host.append(this.renderer.domElement)
 
     this.scene.background = new THREE.Color('#a5bfd0')
-    this.scene.fog = new THREE.FogExp2('#a5bfd0', 0.016)
+    this.scene.fog = new THREE.FogExp2('#a5bfd0', game.stream ? 0.05 : 0.016)
     this.scene.add(new THREE.HemisphereLight('#f0f6ff', '#526044', 2.5))
-    const sun = new THREE.DirectionalLight('#fff5d8', 2.2)
+    const sun = this.sun
     sun.position.set(-14, 24, -8)
     sun.castShadow = true
     sun.shadow.mapSize.set(1024, 1024)
     Object.assign(sun.shadow.camera, { left: -22, right: 22, bottom: -22, top: 22, near: 0.5, far: 65 })
     sun.shadow.normalBias = 0.025
-    this.scene.add(sun)
+    this.scene.add(sun, sun.target)
 
     const load = (name: string, repeat: number) => {
       const texture = new THREE.TextureLoader().load(new URL(`assets/${name}`, document.baseURI).href)
@@ -49,19 +54,22 @@ export class GameScene {
       this.textures.push(texture)
       return texture
     }
-    const grass = load('grass.png', 266)
+    const grass = load('grass.png', game.stream ? 16 : 266)
     const stone = load('rock.png', 2)
     this.rockMaterials = ['#a5a69a', '#a19a8d', '#868e89', '#beb4a0'].map(color =>
       new THREE.MeshStandardMaterial({ color, map: stone, roughness: 0.95, flatShading: true }),
     )
     this.temporaryMaterial = new THREE.MeshStandardMaterial({ color: '#a5d5ca', map: stone, roughness: 0.84, flatShading: true, emissive: '#193d35', emissiveIntensity: 0.6 })
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(512, 512), new THREE.MeshStandardMaterial({ map: grass, roughness: 1 }))
-    ground.rotation.x = -Math.PI / 2
-    ground.receiveShadow = true
-    this.addStatic(ground)
-
-    const wallMaterial = new THREE.MeshStandardMaterial({ color: '#7b8778', roughness: 0.98 })
-    if (!game.stream) for (const sign of [-1, 1]) {
+    if (game.stream) {
+      this.terrainGeometry = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE)
+      this.terrainMaterial = new THREE.MeshStandardMaterial({ map: grass, roughness: 1 })
+    } else {
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(512, 512), new THREE.MeshStandardMaterial({ map: grass, roughness: 1 }))
+      ground.rotation.x = -Math.PI / 2
+      ground.receiveShadow = true
+      this.addStatic(ground)
+      const wallMaterial = new THREE.MeshStandardMaterial({ color: '#7b8778', roughness: 0.98 })
+      for (const sign of [-1, 1]) {
       const side = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3, FIELD_HALF * 2 + 0.8), wallMaterial)
       side.position.set(sign * FIELD_HALF, 1.5, 0)
       side.castShadow = side.receiveShadow = true
@@ -70,6 +78,7 @@ export class GameScene {
       end.position.set(0, 1.5, sign * FIELD_HALF)
       end.castShadow = end.receiveShadow = true
       this.addStatic(end)
+      }
     }
     const mark = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.49, 48), new THREE.MeshBasicMaterial({ color: '#cce0ae', transparent: true, opacity: 0.6, side: THREE.DoubleSide }))
     mark.rotation.x = -Math.PI / 2
@@ -106,6 +115,23 @@ export class GameScene {
   }
 
   sync() {
+    const chunks = this.game.stream?.loadedChunks
+    if (chunks && this.terrainGeometry && this.terrainMaterial) {
+      for (const [key, mesh] of this.terrainMeshes) {
+        if (chunks.has(key)) continue
+        this.scene.remove(mesh)
+        this.terrainMeshes.delete(key)
+      }
+      for (const [key, chunk] of chunks) {
+        if (this.terrainMeshes.has(key)) continue
+        const mesh = new THREE.Mesh(this.terrainGeometry, this.terrainMaterial)
+        mesh.rotation.x = -Math.PI / 2
+        mesh.position.set(chunk.center[0], 0, -chunk.center[1])
+        mesh.receiveShadow = true
+        this.scene.add(mesh)
+        this.terrainMeshes.set(key, mesh)
+      }
+    }
     for (const [id, mesh] of this.meshes) {
       if (this.game.bindings.has(id)) continue
       this.scene.remove(mesh)
@@ -132,7 +158,8 @@ export class GameScene {
     }
     const player = this.game.playerBody.translation()
     this.camera.position.set(player.x, player.y + 0.59, player.z)
-    if (this.game.stream) this.staticMeshes[0].position.set(Math.round(player.x * 266 / 512) * 512 / 266, 0, Math.round(player.z * 266 / 512) * 512 / 266)
+    this.sun.position.set(player.x - 14, 24, player.z - 8)
+    this.sun.target.position.set(player.x, 0, player.z)
   }
 
   look(yaw: number, pitch: number) {
@@ -147,11 +174,9 @@ export class GameScene {
     return id ? this.game.world.entities[id] : undefined
   }
 
-  pulse(id: string, kind: MagicFxKind = 'cast') {
-    const binding = this.game.bindings.get(id)
-    if (!binding || id === this.game.playerId || this.pulses.length >= 16) return
-    const p = binding.body.translation()
+  emitMagicFx(kind: MagicFxKind, p: MagicFxPosition) {
     this.fx.emit(kind, p)
+    if ((kind !== 'cast' && kind !== 'create') || this.pulses.length >= 16) return
     const mesh = new THREE.Mesh(this.pulseGeometry, new THREE.MeshBasicMaterial({ color: '#b8fff0', side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }))
     mesh.rotation.x = -Math.PI / 2
     mesh.position.set(p.x, p.y, p.z)
@@ -178,6 +203,10 @@ export class GameScene {
 
   dispose() {
     this.fx.dispose()
+    for (const mesh of this.terrainMeshes.values()) this.scene.remove(mesh)
+    this.terrainMeshes.clear()
+    this.terrainGeometry?.dispose()
+    this.terrainMaterial?.dispose()
     for (const mesh of this.meshes.values()) mesh.geometry.dispose()
     const materials = new Set<THREE.Material>()
     for (const mesh of this.staticMeshes) {
