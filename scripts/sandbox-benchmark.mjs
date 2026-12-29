@@ -85,11 +85,19 @@ try {
     }
   })
   let stressFinished = 0
+  const stressRejections = new Map()
+  let unexpectedStressFailure = false
   const stress = await measure('dense supplied bodies and movement', async () => {
     for (let i = 0; i < 70; i++) {
       await page.keyboard.press('KeyF')
       await page.waitForTimeout(250)
-      if (await page.locator('#cast-status').getAttribute('data-state') === 'finished') stressFinished++
+      const state = await page.locator('#cast-status').getAttribute('data-state')
+      if (state === 'finished') stressFinished++
+      else {
+        const reason = await page.locator('#cast-status').textContent()
+        stressRejections.set(reason, (stressRejections.get(reason) ?? 0) + 1)
+        if (state !== 'failed' || !/Usable energy exhausted|Executor output limit reached|active bodies/i.test(reason)) unexpectedStressFailure = true
+      }
       await page.keyboard.down('KeyW')
       await page.waitForTimeout(250)
       await page.keyboard.up('KeyW')
@@ -105,8 +113,10 @@ try {
       proceduralRecords: snapshot.archive.procedural.length, fullRecords: snapshot.archive.dormant.length,
       residentEntities: Object.keys(snapshot.world.entities).length, player: snapshot.world.entities[snapshot.world.executor].Position }
   })
-  console.log(JSON.stringify({ startupMs, viewport: '1920×1080', hardware, walking, casting, stress, finished, stressFinished, save, errors }, null, 2))
-  if (errors.length || finished !== 15 || stressFinished !== 70) process.exitCode = 1
+  const finalEnergy = await page.locator('#energy-value').textContent()
+  console.log(JSON.stringify({ startupMs, viewport: '1920×1080', hardware, walking, casting, stress, finished, stressFinished,
+    stressRejections: Object.fromEntries(stressRejections), finalEnergy, save, errors }, null, 2))
+  if (errors.length || finished !== 15 || unexpectedStressFailure || stressFinished + [...stressRejections.values()].reduce((a, b) => a + b, 0) !== 70) process.exitCode = 1
 } finally {
   await browser?.close()
   server.kill()

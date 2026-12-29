@@ -93,7 +93,7 @@ Latest verified milestone: M16, released from `overhaul/physical-energy` to `mai
 
 ## Working method
 
-Phase 3 finalization is tracked in [the sandbox Phase 3 record](docs/skydive/PHASE-3.md). The independent recovery baseline is `611f7f3`. M0–M8 improvements pass 452 unit/integration cases, both builds, 31 original browser cases and nine sandbox browser cases. M9 final performance measurement and M10 delivery report remain.
+Phase 3 finalization is recorded in [the sandbox Phase 3 report](docs/skydive/PHASE-3.md), with play instructions in [the sandbox player guide](docs/skydive/USER-GUIDE.md). The independent recovery baseline is `611f7f3`; the consolidated implementation checkpoint is `ed3eb8a`. Final verification passed 452 unit/integration cases, both builds, 31 original browser cases, nine sandbox browser cases and the isolated dev-mode field diagnostic. The final 1080p RTX 3050 workload averaged 143–144 FPS in all three phases with native reserve exhaustion correctly enforced. Readiness is READY WITH LIMITATIONS; the report lists operation and streaming boundaries.
 
 - Inspect relevant files only and reuse existing utilities. Avoid speculative features, unrelated refactoring, redundant tools and unnecessary agents.
 - Implement first, run targeted tests, then full unit/browser regression and production build. Commit independently working milestones and update this file after verification.

@@ -4,7 +4,7 @@ Branch `sandbox/3d-phase-a`. Preparation checkpoint `0dbb1b7`; playable checkpoi
 
 ## Recovery and independent baseline (M0–M1)
 
-The latest recovery commits include the interrupted Water proxy, particle host wiring, transaction tests, chunk streaming, and spellbook integration. `HANDOVER.md` records the prior interrupted-task reconstruction and superseded standalone experiments. This session independently inspected those changes and the actual implementation; no further interrupted-task transcript was needed. The untracked `codespells-analysis/` directory was left alone.
+The latest recovery commits include the interrupted Water proxy, particle host wiring, transaction tests, chunk streaming, and spellbook integration. `HANDOVER.md` records the prior interrupted-task reconstruction and superseded standalone experiments. This session independently inspected those changes and the actual implementation, relying on the checked-in recovery record for the earlier delegated conversations. Direct transcripts of those interrupted tasks were not independently recovered in this session, so any undocumented delegation remains uncertain. The untracked `codespells-analysis/` directory was left alone.
 
 | Check at `611f7f3` | Result |
 | --- | --- |
@@ -102,7 +102,39 @@ All catalog names are covered below. **Verified** denotes focused integration or
 
 M0–M8 checkpoint verification: 452/452 Vitest cases, 37 files; both production builds; 31/31 original WEP browser cases; 9/9 sandbox production browser cases. An independent dev-mode diagnostic passed on port 5176 because the normal 5174 port was occupied. The sandbox test command now owns and terminates its Vite process directly, resolving the observed runner-shutdown hang. The extended archive fixture performed 60 relocations and three save/reload cycles; a saved player position of 65,600 m also reloaded successfully beyond the conservative spell-placement threshold.
 
-Current milestone: M9 final 1080p performance workload, followed by the final verification record and local delivery checkpoint.
+Implementation checkpoint: `ed3eb8ad1e093e7d8f0cc388d6e690b02d6e44e0` (consolidated M0–M8).
+
+## M9 final performance
+
+Reproduced with `node scripts/sandbox-benchmark.mjs` against the built implementation checkpoint on the same GPU and browser configuration as the earlier workload. The actual field controls and WEP editor were used throughout, with all external requests blocked. The final run exited successfully. Startup took 1.94 s.
+
+| Workload | Duration | Average FPS | Frame p50 / p95 / p99 (ms) | JS heap start → end | Objects at end |
+| --- | ---: | ---: | --- | --- | ---: |
+| Exploration | 30.06 s | 143.59 | 6.9 / 7.1 / 7.2 | 18.73 → 20.01 MiB | 37 |
+| Repeated creation and movement | 30.38 s | 143.24 | 6.9 / 7.1 / 7.2 | 21.11 → 25.40 MiB | 51 |
+| Dense supplied bodies and movement | 37.06 s | 143.89 | 6.9 / 7.1 / 7.2 | 25.40 → 30.44 MiB | 105 |
+
+All 15 casts in the regular workload and 54 of the 70 stress attempts completed. The other 16 attempts were explicitly refused by native WEP reserve validation (13 on creation, three on observation). The reserve remained intact at 5.20/200 ME, with zero page errors. An earlier identical stress pass also completed 54/70, but the original benchmark counted all failures as unexpected. Recording the rejection reasons verified the intended exhaustion behavior on rerun.
+
+The player travelled approximately 252 m net; 36 chunks visited; 108 compact dormant records, no full dormant records and 106 resident entities. The snapshot occupied 76,869 JSON characters. World-clock durations were 30.1, 30.3 and 37.1 seconds. The 60 FPS target was exceeded on the measured roughly 97.5-second workload. Browser JS heap grew as the active population increased; this is not a multi-hour or Wasm/GPU memory measurement. Further rendering optimization was not justified by the measured frame times.
+
+## M10 delivery verification
+
+| Command or check | Result |
+| --- | --- |
+| `npm test` | 452/452 across 37 test files |
+| `npm run sandbox:build` | Passed; 5.425 MB JS, 1.963 MB gzip; Vite bundle-size warning |
+| `npm run sandbox:test` | 9/9, clean exit after the runner fix |
+| `npm run build` | Passed; original WEP remains independently buildable |
+| `npm run test:browser` | 31/31 original laboratory browser tests |
+| Development-mode field | 1/1 real paid rock-spell diagnostic on isolated port 5176 |
+| Real browser playthrough | Walk, sprint, jump, aim, move/force spell, repeated magic and exhaustion; visual editor/field screenshots inspected |
+| World lifecycle | 2,560 fixed walking ticks, 127 pinned temporary bodies plus Self, 60 additional relocations over three save/reload cycles, portal and supply shortage, spell and world import/export, quota retry and corrupt-save recovery |
+| Offline production field | Passed with nonlocal requests blocked |
+
+**Readiness — READY WITH LIMITATIONS.** The field, real spell interpreter, persistence and ordinary gameplay are operational on the verified hardware. All milestones were reviewed; advanced physical models, full streaming-history scalability and single-activation UI concurrency remain bounded as described below. The test-driven playthrough and visual inspection do not substitute for a separate human by-ear audio evaluation or a multi-hour stress session.
+
+The [player guide](USER-GUIDE.md) contains exact launch commands. The implementation and this delivery record are local to `sandbox/3d-phase-a`.
 
 ## Remaining limitations
 
